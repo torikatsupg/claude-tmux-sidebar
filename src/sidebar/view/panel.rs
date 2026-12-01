@@ -6,7 +6,7 @@ use ratatui::text::{Line, Span};
 use super::session;
 use crate::i18n::Messages;
 use crate::session::Status;
-use crate::sidebar::preview::{Changes, Group, Item};
+use crate::sidebar::preview::{Changes, Item};
 use crate::sidebar::update::Model;
 use crate::text::{self, age, truncate};
 
@@ -20,17 +20,11 @@ pub fn line(model: &Model, messages: &Messages, item: &Item, width: usize) -> Li
             lead(session::icon(model, *status), text, width)
         }
         Item::More(text) => Line::raw(truncate(&format!("  {text}"), width)),
-        Item::Count { group, count } => {
-            let label = match group {
-                Group::Agents => messages.agents,
-                Group::Background => messages.background,
-            };
-            lead(
-                session::icon(model, Status::Running),
-                &format!("{label} {count}"),
-                width,
-            )
-        }
+        Item::Count { count } => lead(
+            session::icon(model, Status::Running),
+            &format!("{} {count}", messages.agents),
+            width,
+        ),
         Item::Task { .. } => task(model, item, width),
         Item::Changes { changes, shared } => {
             let text = summary(messages, *changes, *shared);

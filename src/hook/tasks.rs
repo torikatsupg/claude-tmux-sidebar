@@ -1,9 +1,9 @@
-//! The subagents and background tasks a session is running, kept up to date from hook payloads.
+//! The subagents a session is running, kept up to date from hook payloads.
 //!
 //! An `Agent` call on the main thread starts a foreground subagent under its tool call id; a background
 //! launch moves it to its agent id. The call's return or `SubagentStop` ends it. A new prompt, `Stop` and
 //! `StopFailure` end the turn and with it the foreground ones. `Stop` reports the session's background
-//! tasks, which then replace the background ones.
+//! tasks, whose subagents then replace the background ones.
 
 use serde::Deserialize;
 
@@ -103,11 +103,12 @@ fn background(prev: &[Task]) -> Vec<Task> {
     prev.iter().filter(|t| !t.foreground).cloned().collect()
 }
 
-/// The running tasks Claude Code reports, keeping the start of the ones already known.
+/// The running subagents Claude Code reports, keeping the start of the ones already known. Shells and
+/// monitors are left out: no hook reports their start or end, so they would be stale.
 fn reported(tasks: &[BackgroundTask], prev: &[Task], now: u64) -> Vec<Task> {
     tasks
         .iter()
-        .filter(|t| t.status == "running")
+        .filter(|t| t.status == "running" && t.kind == "subagent")
         .map(|t| Task {
             id: t.id.clone(),
             kind: t.kind.clone(),

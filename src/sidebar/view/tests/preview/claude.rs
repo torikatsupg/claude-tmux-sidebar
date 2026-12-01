@@ -15,7 +15,8 @@ fn task(kind: &str, agent: &str, text: &str, since: u64) -> Task {
     }
 }
 
-/// A Claude session in `/src/api` at time 1000, with two subagents and a background shell.
+/// A Claude session in `/src/api` at time 1000, with two subagents and a background shell an older hook
+/// recorded.
 fn claude(state: Status, said: Said) -> Claude {
     Claude {
         record: Record {
@@ -130,9 +131,9 @@ fn a_waiting_session_shows_what_it_asks_for_then_its_tasks_and_changes() {
             "⠋ agents 2",
             "  Explore  docsを調査          1m ",
             "  review   PR #118             4m ",
-            "⠋ bg 1",
-            "  cargo build                 30s ",
             "± +128 -14 (3 files)",
+            "",
+            "",
             "",
         ]
     );
@@ -162,8 +163,13 @@ fn a_running_session_shows_its_tool_and_tasks_without_changes() {
         Some("⠋ Bash: cargo build")
     );
     assert_eq!(
-        lines.get(5).map(String::as_str),
-        Some("  cargo build                 30s ")
+        lines.get(3).map(String::as_str),
+        Some("  review   PR #118             4m ")
+    );
+    assert!(
+        lines
+            .iter()
+            .all(|l| !l.contains("bg") && !l.contains("cargo build "))
     );
     assert!(lines.iter().all(|l| !l.contains('±')));
     let bare = claude_model(Status::Running, Said::default(), 30);
@@ -177,13 +183,13 @@ fn a_finished_session_shows_the_end_of_its_reply_then_tasks_and_changes() {
     assert_eq!(
         panel(&model, 8),
         [
+            "Summary",
             "",
             "I added retry with backoff to the",
             "HTTP client.",
             "for {}",
             "全部のテストが通りました。",
             "⠋ agents 2",
-            "⠋ bg 1",
             "± +128 -14 (3 files)",
         ]
     );

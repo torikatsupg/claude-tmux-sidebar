@@ -7,7 +7,11 @@ fn a_short_running_preview_keeps_the_counts() {
     let model = claude_model(Status::Running, asking("cargo build"), 15);
     assert_eq!(
         panel(&model, 3),
-        ["⠋ Bash: cargo build", "⠋ agents 2", "⠋ bg 1"]
+        [
+            "⠋ Bash: cargo build",
+            "⠋ agents 2",
+            "  Explore  docsを調査          1m "
+        ]
     );
 }
 

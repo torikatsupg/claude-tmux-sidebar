@@ -9,7 +9,7 @@ mod wrap;
 
 pub use body::{Subject, ask, subject, tidy};
 pub use git::{Changes, Git, GitAsk, GitRead, shortstat};
-pub use panel::{Context, Group, Item, items};
+pub use panel::{Context, Item, items};
 pub use wrap::wrap;
 
 use ratatui::style::Color;

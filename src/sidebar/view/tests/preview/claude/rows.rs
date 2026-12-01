@@ -69,14 +69,18 @@ fn a_waiting_subagent_row_shows_its_tool_in_place_of_the_prompt() {
 }
 
 #[test]
-fn a_finished_session_leaves_out_monitors() {
-    let model = with_record(claude_model(Status::Done, replied("ok"), 30), |record| {
-        Record {
-            tasks: vec![task("monitor", "", "watch CI", 0)],
+fn a_subagent_started_without_a_type_is_general_purpose() {
+    let model = with_record(
+        claude_model(Status::Running, Said::default(), 30),
+        |record| Record {
+            tasks: vec![task("subagent", "", "do it", 940)],
             ..record
-        }
-    });
-    assert_eq!(panel(&model, 3), ["ok", "± +128 -14 (3 files)", ""]);
+        },
+    );
+    assert_eq!(
+        panel(&model, 3),
+        ["⠋ Bash", "⠋ agents 1", "  general-purpose  do it       1m "]
+    );
 }
 
 #[test]

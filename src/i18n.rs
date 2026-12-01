@@ -9,10 +9,9 @@ pub struct Messages {
     pub help: &'static [(&'static str, &'static str)],
     /// The help label of the key that opens the preview popup.
     pub preview: &'static str,
-    /// The preview's words: a running status without a detail, the task groups, the change summary.
+    /// The preview's words: a running status without a detail, the subagents, the change summary.
     pub running: &'static str,
     pub agents: &'static str,
-    pub background: &'static str,
     pub file: &'static str,
     pub files: &'static str,
     pub shared: &'static str,
@@ -30,7 +29,6 @@ pub const EN: Messages = Messages {
     preview: "peek",
     running: "running",
     agents: "agents",
-    background: "bg",
     file: "file",
     files: "files",
     shared: "shared",
@@ -47,7 +45,6 @@ pub const JA: Messages = Messages {
     preview: "中身",
     running: "実行中",
     agents: "サブエージェント",
-    background: "バックグラウンド",
     file: "ファイル",
     files: "ファイル",
     shared: "共有",

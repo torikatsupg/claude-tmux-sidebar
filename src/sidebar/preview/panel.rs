@@ -6,8 +6,8 @@ use super::fit::{Section, fit};
 use super::git::Changes;
 use super::work::tasks;
 use super::wrap::wrap;
+use crate::session::Status;
 use crate::session::live::Claude;
-use crate::session::{Status, Task};
 use crate::text;
 use crate::tmux::pane::Pane;
 
@@ -23,8 +23,8 @@ pub enum Item {
     },
     /// A wrapped line under the lead.
     More(String),
+    /// How many subagents run.
     Count {
-        group: Group,
         count: usize,
     },
     Task {
@@ -42,12 +42,6 @@ pub enum Item {
     Muted(String),
     /// A directory, cut from its start so that its end shows.
     Path(String),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Group {
-    Agents,
-    Background,
 }
 
 /// What the panel needs besides the subject.
@@ -108,8 +102,7 @@ fn running(claude: &Claude, context: &Context<'_>) -> Vec<Section> {
         .collect()
 }
 
-/// The end of the last reply, then the work still running and the changes on the last line. Monitors are
-/// left out: they wait for events, and some never end.
+/// The end of the last reply, then the subagents still running and the changes on the last line.
 fn finished(claude: &Claude, context: &Context<'_>) -> Vec<Section> {
     let reply = Section {
         body: body::reply(claude)
@@ -121,17 +114,10 @@ fn finished(claude: &Claude, context: &Context<'_>) -> Vec<Section> {
         min_body: MIN_REPLY_LINES,
         ..Section::default()
     };
-    let working: Vec<Task> = claude
-        .record
-        .tasks
-        .iter()
-        .filter(|t| t.kind != "monitor")
-        .cloned()
-        .collect();
     let changes = changes(context).map(|c| Section { first: true, ..c });
     [reply]
         .into_iter()
-        .chain(tasks(&working, context.now))
+        .chain(tasks(&claude.record.tasks, context.now))
         .chain(changes)
         .collect()
 }

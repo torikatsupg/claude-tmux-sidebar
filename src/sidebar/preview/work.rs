@@ -1,32 +1,35 @@
-//! The work a session still runs: its subagents and background tasks, as panel sections.
+//! The subagents a session still runs, as a panel section.
+//!
+//! Only subagents are shown: hooks report their start and end. A background shell or monitor shows up
+//! only at the next `Stop` and is not reported when it ends, so a row for it would be stale.
 
 use super::fit::Section;
-use super::panel::{Group, Item};
+use super::panel::Item;
 use crate::session::Task;
 use crate::text;
 
-/// A subagent's type is padded to the longest of them, up to this many cells.
-const MAX_NAME_WIDTH: usize = 12;
+/// A subagent's type is padded to the longest of them, up to this many cells (`general-purpose` fits).
+const MAX_NAME_WIDTH: usize = 15;
+/// The type Claude Code runs a subagent as when its call names none.
+const DEFAULT_AGENT: &str = "general-purpose";
 
-/// The subagents, then the other background tasks: a count each, over one row per task.
-pub fn tasks(tasks: &[Task], now: u64) -> Vec<Section> {
-    let (agents, others): (Vec<&Task>, Vec<&Task>) =
-        tasks.iter().partition(|t| t.kind == "subagent");
-    [(Group::Agents, agents), (Group::Background, others)]
-        .into_iter()
-        .filter(|(_, list)| !list.is_empty())
-        .map(|(group, list)| group_section(group, &list, now))
-        .collect()
+/// The subagent's type; one started without a type runs as `general-purpose`.
+fn name(task: &Task) -> String {
+    let agent = text::printable(&task.agent);
+    if agent.is_empty() {
+        DEFAULT_AGENT.to_owned()
+    } else {
+        agent
+    }
 }
 
-/// A count over one row per task: a subagent's type, or a task's kind unless it is a shell.
-fn group_section(group: Group, list: &[&Task], now: u64) -> Section {
-    let name = |t: &Task| match group {
-        Group::Agents => t.agent.clone(),
-        Group::Background if t.kind == "shell" => String::new(),
-        Group::Background => t.kind.clone(),
-    };
-    let name_width = list
+/// A count over one row per subagent: its type, description and age.
+pub fn tasks(tasks: &[Task], now: u64) -> Vec<Section> {
+    let agents: Vec<&Task> = tasks.iter().filter(|t| t.kind == "subagent").collect();
+    if agents.is_empty() {
+        return Vec::new();
+    }
+    let name_width = agents
         .iter()
         .map(|t| text::width(&name(t)))
         .max()
@@ -38,12 +41,11 @@ fn group_section(group: Group, list: &[&Task], now: u64) -> Section {
         text: text::printable(&t.text),
         age: now.saturating_sub(t.since),
     };
-    Section {
+    vec![Section {
         head: vec![Item::Count {
-            group,
-            count: list.len(),
+            count: agents.len(),
         }],
-        body: list.iter().map(row).collect(),
+        body: agents.iter().map(row).collect(),
         ..Section::default()
-    }
+    }]
 }

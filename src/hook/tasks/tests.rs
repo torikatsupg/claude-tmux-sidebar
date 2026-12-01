@@ -77,18 +77,18 @@ const STOP: &str = r#"{"hook_event_name":"Stop","session_id":"s","background_tas
     {"id":"m1","type":"monitor","status":"running","description":"watch CI","server":"gh"}]}"#;
 
 #[test]
-fn stop_replaces_the_list_with_the_running_background_tasks() {
+fn stop_replaces_the_list_with_the_running_background_subagents_only() {
     let prev = [
         task(("a9", "subagent"), ("Explore", "Survey the docs"), 100),
         foreground("t5", "Plan", 90),
     ];
     assert_eq!(
         step(STOP, &prev, 300),
-        [
-            task(("a9", "subagent"), ("Explore", "Survey the docs"), 100),
-            task(("b1", "shell"), ("", "cargo build --release"), 300),
-            task(("m1", "monitor"), ("", "watch CI"), 300),
-        ]
+        [task(
+            ("a9", "subagent"),
+            ("Explore", "Survey the docs"),
+            100
+        )]
     );
 }
 
