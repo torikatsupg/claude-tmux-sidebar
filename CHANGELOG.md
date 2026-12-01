@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-02
+
 ### Added
 
 - `cts status` prints how many Claude sessions are waiting, running and done (`◆2 ⠹1 ✓3`) for tmux's `status-right`. The running mark turns like the sidebar's spinner, one frame per second, with `status-interval 1`; `--color` colors each count with the `@cts_color_*` options (#116).
@@ -193,7 +195,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `install.sh` for manual setups, with `--hooks-only` and `--uninstall`.
 - Options: `@cts_width`, `@cts_toggle_key` (several keys allowed), `@cts_popup_key`, `@cts_next_key`, `@cts_prev_key`, `@cts_default`, `@cts_lang` (`en` / `ja`), `@cts_hook_index`.
 
-[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.10.0...v0.11.0
