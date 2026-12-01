@@ -2,13 +2,14 @@
 
 use std::io::{self, Write};
 
-use crate::context::Context;
+use crate::context::{self, Context};
 use crate::session::{Status, live};
 use crate::sidebar::theme;
 use crate::tmux;
 
 pub const WAITING_MARK: &str = "◆";
-pub const RUNNING_MARK: &str = "⠹";
+/// The running mark turns like the sidebar's spinner, one frame per second of the clock.
+const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 pub const DONE_MARK: &str = "✓";
 
 /// The number of sessions in each status the line shows.
@@ -78,12 +79,22 @@ impl Colors {
     }
 }
 
-/// `◆2 ⠹1 ✓3`, leaving out the statuses no session is in; empty when there are none.
-pub fn line(counts: Counts, colors: Option<&Colors>) -> String {
+/// The spinner frame for `now`, in seconds.
+fn running_mark(now: u64) -> &'static str {
+    usize::try_from(now % 10)
+        .ok()
+        .and_then(|i| SPINNER.get(i))
+        .copied()
+        .unwrap_or("⠹")
+}
+
+/// `◆2 ⠹1 ✓3`, leaving out the statuses no session is in; empty when there are none. `now` (seconds)
+/// picks the running mark's spinner frame.
+pub fn line(counts: Counts, colors: Option<&Colors>, now: u64) -> String {
     let color = |pick: fn(&Colors) -> &String| colors.map(pick);
     [
         (WAITING_MARK, counts.waiting, color(|c| &c.waiting)),
-        (RUNNING_MARK, counts.running, color(|c| &c.running)),
+        (running_mark(now), counts.running, color(|c| &c.running)),
         (DONE_MARK, counts.done, color(|c| &c.done)),
     ]
     .into_iter()
@@ -102,7 +113,7 @@ pub fn run(ctx: &Context, color: bool) {
     let counts = Counts::of(claudes.iter().map(|c| c.record.state));
     let colors = color.then(|| Colors::from_options(tmux::global_option));
     // A status line that cannot be written has no one to report to.
-    let _ = io::stdout().write_all(line(counts, colors.as_ref()).as_bytes());
+    let _ = io::stdout().write_all(line(counts, colors.as_ref(), context::now()).as_bytes());
 }
 
 #[cfg(test)]

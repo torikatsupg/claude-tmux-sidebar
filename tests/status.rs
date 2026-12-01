@@ -40,7 +40,13 @@ fn prints_the_count_of_each_status() -> io::Result<()> {
     for (id, state) in states {
         place(dir.path(), id, state)?;
     }
-    assert_eq!(status(dir.path())?, "◆2 ⠹1 ✓3");
+    // The running mark is a spinner frame picked by the clock.
+    let line = status(dir.path())?;
+    let spinner = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+    assert!(
+        spinner.iter().any(|f| line == format!("◆2 {f}1 ✓3")),
+        "{line}"
+    );
     Ok(())
 }
 

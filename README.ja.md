@@ -115,11 +115,11 @@ echo "$input" | ~/.tmux/plugins/claude-tmux-sidebar/bin/cts statusline
 
 ## status line と通知
 
-サイドバーを閉じていても、別のウィンドウにいても、手が必要なセッションに気づけます。`cts status` は承認待ち・稼働中・完了の Claude の数を `◆2 ⠹1 ✓3` のように出します。0 件の状態は出さず、どれも 0 なら何も出しません。`status-right` に書いて使います。
+サイドバーを閉じていても、別のウィンドウにいても、手が必要なセッションに気づけます。`cts status` は承認待ち・稼働中・完了の Claude の数を `◆2 ⠹1 ✓3` のように出します。0 件の状態は出さず、どれも 0 なら何も出しません。稼働中の印はサイドバーのスピナーと同じく 1 秒に 1 コマ回ります。tmux がこのコマンドを実行し直すのは `status-interval` 秒ごとなので、回して見たいなら 1 にしてください。既定の 15 秒ではほとんど止まって見えます。`status-right` に書いて使います。
 
 ```tmux
 set -g status-right '#(~/.tmux/plugins/claude-tmux-sidebar/bin/cts status) %H:%M'
-set -g status-interval 5   # tmux が実行し直す間隔（秒、既定は 15）
+set -g status-interval 1   # tmux が実行し直す間隔（秒、既定は 15）
 ```
 
 色を付けるなら tmux のスタイルで囲むか、`--color` を付けます。`--color` では件数ごとに `@cts_color_waiting`・`@cts_color_running`・`@cts_color_done` の色が付きます（既定は黄・緑・シアン）。色を付けた件数の後ろには `#[fg=default]` が入ります。書ける色はサイドバーと同じで、読めない値なら既定の色になります。

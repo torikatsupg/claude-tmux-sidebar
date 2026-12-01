@@ -115,11 +115,11 @@ The command prints nothing, so the status line stays as it is.
 
 ## Status line and notifications
 
-With the sidebar closed or another window in front, you can still see what needs you. `cts status` prints how many Claude sessions are waiting for you, running and done, such as `◆2 ⠹1 ✓3`. A status no session is in is left out, and with none of them it prints nothing. Put it in `status-right`:
+With the sidebar closed or another window in front, you can still see what needs you. `cts status` prints how many Claude sessions are waiting for you, running and done, such as `◆2 ⠹1 ✓3`. A status no session is in is left out, and with none of them it prints nothing. The running mark turns like the sidebar's spinner, one frame per second. tmux reruns the command only every `status-interval` seconds, so set it to 1 to see it turn; at the default 15 it looks nearly still. Put it in `status-right`:
 
 ```tmux
 set -g status-right '#(~/.tmux/plugins/claude-tmux-sidebar/bin/cts status) %H:%M'
-set -g status-interval 5   # how often tmux reruns it, in seconds (default 15)
+set -g status-interval 1   # how often tmux reruns it, in seconds (default 15)
 ```
 
 To color it, wrap it in a tmux style, or add `--color` to color each count with `@cts_color_waiting`, `@cts_color_running` and `@cts_color_done` (yellow, green and cyan by default). Each colored count ends with `#[fg=default]`. These options take the same colors as in the sidebar, and an unrecognized value keeps the default.
