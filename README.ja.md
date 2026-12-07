@@ -81,6 +81,7 @@ set -g @cts_label auto        # 行の並べ方: auto（セッション > ウィ
 set -g @cts_single_window inline  # auto のとき、セッションに 1 つだけの名前付きウィンドウ: inline / lines
 set -g @cts_all_windows off   # Claude のいないウィンドウも一覧に出す
 set -g @cts_indent 1          # 階層ごとの字下げ（空白の数）: 0〜4
+set -g @cts_line1_left 'icon name branch'  # 行に出す部品（下の「行の部品」を参照）
 set -g @cts_notify off        # 承認待ち・完了になったときの通知: off / tmux / os / all
 set -g @cts_hook_index 77     # tmux hook 配列のインデックス（衝突時のみ変更）
 set -g @cts_color_accent '#D97757'  # 色（下の表を参照）
@@ -125,6 +126,43 @@ echo "$input" | ~/.tmux/plugins/claude-tmux-sidebar/bin/cts statusline
 ```
 
 このコマンドは何も出力しないので、status line の表示は変わりません。
+
+### 行の部品
+
+Claude の行は 2 行で、それぞれの行に左と右の場所があります。`@cts_line1_left` `@cts_line1_right` `@cts_line2_left` `@cts_line2_right` に、その場所に並べる部品を空白で区切って書きます。既定は次のとおりです。
+
+```tmux
+set -g @cts_line1_left 'icon name branch'
+set -g @cts_line1_right 'tool age'
+set -g @cts_line2_left 'corner detail'
+set -g @cts_line2_right 'context'
+```
+
+| 部品 | 出すもの |
+|---|---|
+| `icon` | 状態の印。稼働中は回る |
+| `name` | ディレクトリ。`@cts_label window` ではウィンドウの `番号:名前` |
+| `branch` | git のブランチ（`@cts_label window` では出ない） |
+| `tool` | 稼働中と承認待ちのときに使っているツール |
+| `age` | 今の状態になってからの時間 |
+| `corner` | `└` |
+| `detail` | 承認待ちなら何を求めているか、それ以外はペインのタイトル、無ければ最後のプロンプト |
+| `context` | context window の使用率。50% と 80% から色が変わる |
+
+`@` で始まる語は自分で作る部品です。別のオプションの名前（`@` の後は英数字と `_` `-`）を書き、そのオプションの値に tmux の format を書きます。値は更新のたびに Claude のペインごとに展開されます。場所を空にするには `none` だけを書きます。tmux は空の値と未設定を区別できないので、空の値は未設定として扱います。知らない語、使えない `@` の名前、他の語と一緒に書いた `none` を含む場所は、既定のままになります。部品の間は空白 1 つで、中身が空の部品は間の空白ごと消えます。
+
+たとえば、別のツールが `tmux set -p -t "$TMUX_PANE" @my_tag api` で Claude のペインに付けたタグを、ツールの前にバッジとして出すには次のように書きます。
+
+```tmux
+set -g @my_badge '#{?@my_tag,#[fg=black bg=cyan] #{@my_tag} ,}'
+set -g @cts_line1_right '@my_badge tool age'
+```
+
+部品の値の中の `#[...]` は、tmux の status line と同じく、その部品の終わりまでスタイルを変えます。使えるのは `fg=` と `bg=`（色は `@cts_color_*` と同じ書き方で、`default` は行の色）、`bold` `dim` `italics` `underscore` `reverse` `strikethrough` `blink` `hidden` とその頭に `no` を付けたもの、`none`、`default` です。語はカンマか空白で区切り、それ以外の語は無視します。`##` は `#` の文字になります。指定した背景は、カーソル行と今いるウィンドウの行でもそのまま残ります。制御文字と見えない文字は取り除きます。`#()` はコマンドを実行せず空になるので、コマンドの出力は部品に出せません。tmux の外のセッションにはペインが無いので、`@` の部品は空になります。
+
+幅が足りないときは、右の場所を先に収めます。1 行目では左に少なくとも 12 セル、2 行目では 1 セルを残し、左の場所は残りの幅を使います。場所の中では先頭の部品から残し、末尾を `…` で切ります。ただし `branch` は 4 セル取れないときは切らずに外します。
+
+4 つの `@cts_line*` はサイドバーを開くときに読むので、変えたら開き直してください。自分で作った部品の値と、そこから読むペインのオプションは、更新のたびに展開し直します。
 
 ## status line と通知
 

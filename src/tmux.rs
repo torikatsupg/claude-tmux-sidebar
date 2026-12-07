@@ -77,7 +77,13 @@ fn non_empty(s: &str) -> Option<String> {
 
 /// Every pane of the server.
 pub fn panes() -> Vec<Pane> {
-    pane::parse(&output(&["list-panes", "-a", "-F", pane::FORMAT]))
+    panes_with(&[])
+}
+
+/// Every pane of the server, with the values of the options `parts` expanded for each.
+pub fn panes_with(parts: &[String]) -> Vec<Pane> {
+    let format = pane::format(parts);
+    pane::parse_with(&output(&["list-panes", "-a", "-F", &format]), parts.len())
 }
 
 /// The panes of one window.

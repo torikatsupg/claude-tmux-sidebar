@@ -28,6 +28,7 @@ pub struct Model {
     pub help: bool,
     pub label: super::label::Label,
     pub indent: super::indent::Indent,
+    pub parts: super::parts::Parts,
     pub theme: super::theme::Theme,
     pub preview: Preview,
     /// What `git` said about the preview's directory; shown only while it is still that directory.

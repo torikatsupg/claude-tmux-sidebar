@@ -184,6 +184,7 @@ mod colors;
 mod context_window;
 mod indent;
 mod label;
+mod parts;
 mod preview;
 mod title;
 mod window;

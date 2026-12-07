@@ -126,7 +126,7 @@ fn row_line(model: &Model, messages: &Messages, row: &Row, width: usize) -> Line
         }
         Row::WindowHeading(pane) => window::heading(model, theme, pane, width),
         Row::Session(claude) => session::line(model, paint, claude, width),
-        Row::Detail(claude) => session::detail(model, theme, claude, width),
+        Row::Detail(claude) => session::detail(model, paint, claude, width),
         Row::Window(pane) => window::line(model, paint, pane, width),
     };
     match background(model, row, selected) {
@@ -173,14 +173,18 @@ fn bold_line(text: String) -> Line<'static> {
     Line::from(Span::styled(text, Modifier::BOLD))
 }
 
-/// A background across the full width, under the row's own colors.
+/// A background across the full width, under the row's own colors; a span with its own background (a
+/// row part's `bg=`) keeps it.
 fn fill(line: Line<'static>, width: usize, color: Color) -> Line<'static> {
     let pad = " ".repeat(width.saturating_sub(line.width()));
     let spans = line
         .spans
         .into_iter()
         .chain([Span::raw(pad)])
-        .map(|span| span.patch_style(Style::new().bg(color)))
+        .map(|span| match span.style.bg {
+            Some(_) => span,
+            None => span.patch_style(Style::new().bg(color)),
+        })
         .collect::<Vec<_>>();
     Line::from(spans)
 }
