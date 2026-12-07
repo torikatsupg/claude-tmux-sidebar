@@ -58,12 +58,15 @@ pub struct Pane {
     pub command: String,
     /// Where it runs (`#{pane_current_path}`).
     pub path: String,
+    /// The title the program in the pane set (`#{pane_title}`); empty while none is set.
+    pub title: String,
 }
 
-/// The `list-panes -F` format that [`parse`] reads. A tab or newline in the command or directory would
-/// split the fields or the line, so tmux turns them into spaces (`s/[TAB LF]/ /`).
+/// The `list-panes -F` format that [`parse`] reads. A tab or newline in the command, directory or title
+/// would split the fields or the line, so tmux turns them into spaces (`s/[TAB LF]/ /`). A pane nobody
+/// titled shows the host name as its title, so a title equal to the host name is left empty.
 pub const FORMAT: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_id}\t\
-                          #{@cts_sidebar}\t#{pane_active}\t#{pane_last}\t#{window_active}\t#{session_windows}\t#{session_attached}\t#{s/[\t\n]/ /:pane_current_command}\t#{s/[\t\n]/ /:pane_current_path}\t#{automatic-rename}\t#{window_name}";
+                          #{@cts_sidebar}\t#{pane_active}\t#{pane_last}\t#{window_active}\t#{session_windows}\t#{session_attached}\t#{s/[\t\n]/ /:pane_current_command}\t#{s/[\t\n]/ /:pane_current_path}\t#{?#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},,#{s/[\t\n]/ /:pane_title}}\t#{automatic-rename}\t#{window_name}";
 
 /// Parses `list-panes -F FORMAT` output, skipping malformed lines.
 pub fn parse(output: &str) -> Vec<Pane> {
@@ -72,12 +75,13 @@ pub fn parse(output: &str) -> Vec<Pane> {
 
 fn parse_line(line: &str) -> Option<Pane> {
     // The window name is last and takes the rest of the line, because a name may contain a tab.
-    let fields: Vec<&str> = line.splitn(15, '\t').collect();
+    let fields: Vec<&str> = line.splitn(16, '\t').collect();
     let [
         fields @ ..,
         attached,
         command,
         path,
+        title,
         automatic_rename,
         window_name,
     ] = fields.as_slice()
@@ -90,6 +94,7 @@ fn parse_line(line: &str) -> Option<Pane> {
         attached: *attached != "0",
         command: (*command).to_owned(),
         path: (*path).to_owned(),
+        title: (*title).to_owned(),
         ..parse_fields(fields)?
     })
 }
@@ -166,6 +171,7 @@ pub mod fixture {
             attached: true,
             command: String::new(),
             path: String::new(),
+            title: String::new(),
         }
     }
 }
