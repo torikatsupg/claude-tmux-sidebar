@@ -119,6 +119,14 @@ pub fn update(model: Model, msg: Msg) -> (Model, Vec<Effect>) {
 }
 
 fn loaded(model: Model, snapshot: Snapshot) -> (Model, Vec<Effect>) {
+    let snapshot = if model.parts.second_line() {
+        snapshot
+    } else {
+        Snapshot {
+            rows: rows::one_line(snapshot.rows),
+            ..snapshot
+        }
+    };
     let selection = selection::follow(model.selection.clone(), &snapshot, model.popup);
     preview::git(Model {
         snapshot,

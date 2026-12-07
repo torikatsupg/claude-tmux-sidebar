@@ -84,6 +84,13 @@ fn session_rows(claude: &Claude) -> Vec<Row> {
     vec![Row::Session(claude.clone()), Row::Detail(claude.clone())]
 }
 
+/// `rows` without the detail lines, so that every session takes one line.
+pub fn one_line(rows: Vec<Row>) -> Vec<Row> {
+    rows.into_iter()
+        .filter(|row| !matches!(row, Row::Detail(_)))
+        .collect()
+}
+
 /// The key of a selectable row: the cursor stops on Claude sessions, windows without Claude, and the
 /// placeholder of a tmux session without one, never on a heading.
 pub fn key(row: &Row) -> Option<RowKey> {
