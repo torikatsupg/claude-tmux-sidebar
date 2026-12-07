@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- The panel of a done or idle session shows Claude Code's session recap in place of the end of the last reply when the recap is newer than that reply, without its trailing `(turn off recaps in /config)`. Without a recap, or after a newer reply, the end of the reply shows as before; waiting and running sessions are unchanged (#127).
+- The panel of a done or idle session shows Claude Code's session recap in place of the end of the last reply when the recap is newer than that reply, without its trailing hint in parentheses (`(turn off recaps in /config)`, `(disable recaps in /config)`). Without a recap, or after a newer reply, the end of the reply shows as before; waiting and running sessions are unchanged (#127).
 
 ## [0.13.0] - 2026-12-02
 

@@ -40,8 +40,8 @@ struct Entry {
 /// The `type` the recap's entry gets here, so that it keeps its place among the messages.
 const RECAP: &str = "recap";
 const AWAY_SUMMARY: &str = "away_summary";
-/// Claude Code ends a recap with this hint.
-const RECAP_HINT: &str = " (turn off recaps in /config)";
+/// Claude Code ends a recap with a hint such as `(turn off recaps in /config)`; its wording varies.
+const RECAP_HINT_END: &str = " recaps in /config)";
 
 #[derive(Deserialize)]
 struct Message {
@@ -94,14 +94,16 @@ fn recap(entries: &[(String, Vec<Value>)]) -> String {
         .flat_map(|(_, blocks)| of_kind(blocks, "text"))
         .filter_map(|b| b.get("text").and_then(Value::as_str))
         .map(str::trim_end)
-        .map(|text| {
-            text.strip_suffix(RECAP_HINT)
-                .unwrap_or(text)
-                .trim()
-                .to_owned()
-        })
+        .map(|text| without_hint(text).trim().to_owned())
         .find(|text| !text.is_empty())
         .unwrap_or_default()
+}
+
+/// `text` without its last parenthesis when that one ends with [`RECAP_HINT_END`], as `(turn off recaps in /config)`.
+fn without_hint(text: &str) -> &str {
+    text.strip_suffix(RECAP_HINT_END)
+        .and_then(|rest| rest.rfind(" (").and_then(|i| text.get(..i)))
+        .unwrap_or(text)
 }
 
 /// A message's content blocks; a prompt typed as plain text is one text block.
@@ -184,5 +186,7 @@ fn detail(tool: &str, input: &Value) -> String {
     found.unwrap_or_default().to_owned()
 }
 
+#[cfg(test)]
+mod recap;
 #[cfg(test)]
 mod tests;

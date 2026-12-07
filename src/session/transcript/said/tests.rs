@@ -1,12 +1,12 @@
 use super::*;
 
-fn assistant(content: &str, sidechain: bool) -> String {
+pub(super) fn assistant(content: &str, sidechain: bool) -> String {
     format!(
         r#"{{"type":"assistant","isSidechain":{sidechain},"message":{{"role":"assistant","content":[{content}]}}}}"#
     )
 }
 
-fn text(text: &str) -> String {
+pub(super) fn text(text: &str) -> String {
     format!(r#"{{"type":"text","text":"{text}"}}"#)
 }
 
@@ -120,7 +120,7 @@ fn a_subagent_tool_use_is_not_the_main_ask() {
     assert!(said(&side).pending.is_empty());
 }
 
-fn prompt(text: &str) -> String {
+pub(super) fn prompt(text: &str) -> String {
     format!(r#"{{"type":"user","message":{{"role":"user","content":"{text}"}}}}"#)
 }
 
@@ -133,50 +133,6 @@ fn only_calls_since_the_last_prompt_are_pending() {
     ];
     assert_eq!(said(&lines.join("\n")).pending, [ask("Bash", "new")]);
     assert!(said(&lines[..2].join("\n")).pending.is_empty());
-}
-
-fn away(content: &str) -> String {
-    format!(r#"{{"type":"system","subtype":"away_summary","content":"{content}"}}"#)
-}
-
-#[test]
-fn a_recap_after_the_last_reply_is_kept_without_its_config_hint() {
-    let lines = [
-        assistant(&text("Merged."), false),
-        away("Fixed the parser and merged it. Next: pick a release. (turn off recaps in /config)"),
-    ];
-    let said = said(&lines.join("\n"));
-    assert_eq!(
-        said.recap,
-        "Fixed the parser and merged it. Next: pick a release."
-    );
-    assert_eq!(said.reply, "Merged.");
-}
-
-#[test]
-fn a_recap_older_than_the_last_reply_is_dropped() {
-    let lines = [
-        assistant(&text("First."), false),
-        away("Old recap."),
-        prompt("go on"),
-        assistant(&text("Second."), false),
-    ];
-    assert_eq!(said(&lines.join("\n")).recap, "");
-}
-
-#[test]
-fn no_recap_or_an_unreadable_one_leaves_it_empty() {
-    let reply = assistant(&text("Hi."), false);
-    assert_eq!(said(&reply).recap, "");
-    let odd = r#"{"type":"system","subtype":"away_summary","content":42}"#;
-    assert_eq!(said(&format!("{reply}\n{odd}")).recap, "");
-    assert_eq!(said(&format!("{reply}\n{}", away(""))).recap, "");
-}
-
-#[test]
-fn the_latest_of_several_recaps_wins() {
-    let lines = [assistant(&text("Hi."), false), away("One."), away("Two.")];
-    assert_eq!(said(&lines.join("\n")).recap, "Two.");
 }
 
 #[test]
