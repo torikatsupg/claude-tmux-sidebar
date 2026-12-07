@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- The README says that `@cts_line*` changes what a row shows, that the window index is in the window's heading with the default `@cts_label auto` (in the row itself only with `dir` and `window`), and which text `@cts_color_muted` and `@cts_color_accent` color today (#137).
 - On the cursor row, text the theme draws in `@cts_color_muted` (branch, the second line, context usage) is drawn in the default text color, and text drawn in `@cts_color_dim` is drawn in the muted color, so it stays readable on the cursor's grey background and keeps its place below the other text. Other rows are unchanged (#131).
 
 ## [0.14.0] - 2026-12-08

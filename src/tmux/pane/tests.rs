@@ -16,8 +16,9 @@ fn ids_round_trip() {
 
 #[test]
 fn parses_list_panes_output() {
-    let panes = parse(
+    let panes = parse_with(
         "%1\twork\t2\t0\t@4\t\t1\t0\t1\t3\t1\tnvim\t/src\t✳ Fix tests\t1\tvim\n%2\twork\t2\t1\t@4\t1\t0\t1\t1\t3\t0\tzsh\t/\t\t0\ta\tb\nbroken",
+        0,
     );
     assert_eq!(panes.len(), 2);
     assert!(panes.first().is_some_and(|p| p.active

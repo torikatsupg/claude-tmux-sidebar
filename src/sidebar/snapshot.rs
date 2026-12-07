@@ -5,6 +5,7 @@ use std::path::Path;
 
 use super::headings;
 use super::label::Label;
+use super::parts::Parts;
 use super::rows::{self, Row};
 use crate::context::Context;
 use crate::listing;
@@ -43,13 +44,13 @@ pub struct Scope {
     /// List the windows without Claude too (`@cts_all_windows`).
     pub all_windows: bool,
     pub label: Label,
-    /// The `@` options the rows show, read for each pane.
-    pub parts: Vec<String>,
+    /// The rows' parts; the `@` options among them are read for each pane.
+    pub parts: Parts,
 }
 
 /// Reads tmux, the state files and the transcripts that changed since `transcripts`.
 pub fn load(ctx: &Context, scope: &Scope, transcripts: Transcripts) -> (Snapshot, Transcripts) {
-    let panes = tmux::panes_with(&scope.parts);
+    let panes = tmux::panes_with(scope.parts.custom_names());
     let claudes = live::load(&ctx.state_dir, &ctx.socket, &panes);
     let (claudes, transcripts) = with_transcripts(claudes, transcripts);
     let groups = listing::groups(&tmux::sessions(), &claudes);
