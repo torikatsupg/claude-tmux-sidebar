@@ -11,6 +11,17 @@ readonly NAME="claude-tmux-sidebar"
 readonly NAMESPACE="claude-tmux-sidebar-release"
 readonly TARGETS=(aarch64-apple-darwin x86_64-apple-darwin x86_64-unknown-linux-musl aarch64-unknown-linux-musl)
 
+for tool in curl ssh-keygen; do
+    command -v "$tool" >/dev/null || {
+        echo "test-fetch-binary.sh needs $tool" >&2
+        exit 1
+    }
+done
+command -v sha256sum >/dev/null || command -v shasum >/dev/null || {
+    echo "test-fetch-binary.sh needs sha256sum or shasum" >&2
+    exit 1
+}
+
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
@@ -39,14 +50,19 @@ make_checkout() { # dir
         >"$1/scripts/allowed_signers"
 }
 
-# Writes the release files of every target: the binary, its .sha256 and a .sig made with the given key.
-make_release() { # dir, key, content
+checksum() { # file in the current directory
+    if command -v sha256sum >/dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi
+}
+
+# Writes the release files of every target under v9.9.9: the binary (which reports the given version),
+# its .sha256 and a .sig made with the given key.
+make_release() { # dir, key, content, reported version
     local target file
     mkdir -p "$1/v9.9.9"
     for target in "${TARGETS[@]}"; do
         file="$1/v9.9.9/$NAME-$target"
-        printf '#!/bin/sh\necho "%s 9.9.9"\n%s\n' "$NAME" "$3" >"$file"
-        (cd "$1/v9.9.9" && shasum -a 256 "$NAME-$target" >"$NAME-$target.sha256")
+        printf '#!/bin/sh\necho "%s %s"\n%s\n' "$NAME" "${4:-9.9.9}" "$3" >"$file"
+        (cd "$1/v9.9.9" && checksum "$NAME-$target" >"$NAME-$target.sha256")
         ssh-keygen -q -Y sign -f "$2" -n "$NAMESPACE" "$file"
     done
 }
@@ -95,7 +111,7 @@ echo "tampered binary (signature and checksum are of the original; the checksum 
 cp -R "$work/good-release" "$work/tampered-release"
 for target in "${TARGETS[@]}"; do
     printf '# tampered\n' >>"$work/tampered-release/v9.9.9/$NAME-$target"
-    (cd "$work/tampered-release/v9.9.9" && shasum -a 256 "$NAME-$target" >"$NAME-$target.sha256")
+    (cd "$work/tampered-release/v9.9.9" && checksum "$NAME-$target" >"$NAME-$target.sha256")
 done
 run "$work/tampered-release"
 check "stops without installing or building" stopped
@@ -122,6 +138,13 @@ for target in "${TARGETS[@]}"; do
 done
 run "$work/swapped-release"
 check "stops without installing or building" stopped
+
+echo "genuine signed binary of another version, placed under this version's URL (downgrade)"
+make_release "$work/old-release" "$work/good" "# original" "9.9.8"
+run "$work/old-release"
+check "stops without installing or building" stopped
+check "says it is not this version" mentions "not the $NAME 9.9.9 binary"
+check "leaves no temporary files" not leftovers
 
 echo "no binary in the release"
 mkdir -p "$work/empty-release/v9.9.9"

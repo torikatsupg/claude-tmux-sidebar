@@ -2,7 +2,7 @@
 
 ## How it works
 
-One binary, `claude-tmux-sidebar`, does everything; `bin/cts` and `bin/cts-hook` are small shell entry points for it. `scripts/fetch-binary.sh` puts the binary in `bin/` on first run: it downloads it from the GitHub release matching the version (verifying its SHA-256), or builds it with `cargo` when no release binary fits. Claude Code skips the hook events that arrive before the binary is ready.
+One binary, `claude-tmux-sidebar`, does everything; `bin/cts` and `bin/cts-hook` are small shell entry points for it. `scripts/fetch-binary.sh` puts the binary in `bin/` on first run: it downloads it from the GitHub release matching the version (verifying its SHA-256 and its SSH signature against `scripts/allowed_signers`, and that it reports this version; a binary that fails is never installed and is not replaced by a build), or builds it with `cargo` when the release has no binary for the platform. Claude Code skips the hook events that arrive before the binary is ready.
 
 - `claude-tmux-sidebar hook` runs on each Claude Code hook and writes the status, `$TMUX_PANE` and Claude's PID to `~/.cache/claude-tmux-sidebar/<session_id>.json`. `SessionEnd` removes the file.
 - `claude-tmux-sidebar toggle`, `ensure`, `fix-width`, … control tmux: tmux hooks such as `after-new-window` add a full-height pane on the left of each window and restore its width after layout changes. Closing the sidebar restores the window's layout from before it opened.
@@ -30,7 +30,7 @@ The state file's `tasks` lists the subagents still running, for the sidebar's pr
 Requires a Rust toolchain (the version is pinned in `rust-toolchain.toml`), [shellcheck](https://www.shellcheck.net) and [shfmt](https://github.com/mvdan/sh).
 
 ```sh
-cargo xtask ci                   # rustfmt, clippy, tests, shellcheck, shfmt and module size limits (what CI runs)
+cargo xtask ci                   # rustfmt, clippy, tests, shellcheck, shfmt, the fetch-binary.sh test (needs curl and ssh-keygen) and module size limits (what CI runs)
 scripts/fetch-binary.sh --build  # build bin/claude-tmux-sidebar from this checkout for a live tmux
 scripts/screenshot.sh            # regenerate docs/screenshot.svg (scripts/screenshot.sh ja for the Japanese one)
 scripts/demo.sh                  # re-record docs/demo.gif (needs vhs)
@@ -54,4 +54,4 @@ Style rules, enforced by clippy (`Cargo.toml` `[workspace.lints]`, `clippy.toml`
 ## Releasing
 
 1. Open a PR that bumps the version in `Cargo.toml`, `Cargo.lock`, `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, adds the section and compare links to `CHANGELOG.md`, and updates the `#vX.Y.Z` pins in `README.md` and `README.ja.md`.
-2. Once it is merged, run the **Release** workflow on `main` (Actions tab, or `gh workflow run release.yml --ref main`). It builds the binaries for macOS and Linux (arm64 / x86_64) with build provenance attestations, tags `v<version>` and publishes an immutable GitHub release with them. Only the repository owner can run it.
+2. Once it is merged, run the **Release** workflow on `main` (Actions tab, or `gh workflow run release.yml --ref main`). It builds the binaries for macOS and Linux (arm64 / x86_64) with build provenance attestations, signs each binary with the release key (the `release` environment's `RELEASE_SIGNING_KEY`; the public key is `scripts/allowed_signers`), tags `v<version>` and publishes an immutable GitHub release with them. Only the repository owner can run it.

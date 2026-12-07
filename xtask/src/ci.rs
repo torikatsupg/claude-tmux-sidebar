@@ -13,7 +13,7 @@ const SHELL_DIR: &str = "scripts";
 pub fn run() -> Result<(), String> {
     let shell = shell_files();
     let shell: Vec<&str> = shell.iter().map(String::as_str).collect();
-    let steps: [(&str, Vec<&str>); 5] = [
+    let steps: [(&str, Vec<&str>); 6] = [
         ("cargo", vec!["fmt", "--all", "--check"]),
         (
             "cargo",
@@ -30,6 +30,8 @@ pub fn run() -> Result<(), String> {
         ("cargo", vec!["test", "--workspace", "--locked"]),
         ("shellcheck", shell.clone()),
         ("shfmt", [vec!["--diff"], shell].concat()),
+        // Needs curl and ssh-keygen (OpenSSH 8.1+); the script says so and fails when one is missing.
+        ("scripts/test-fetch-binary.sh", vec![]),
     ];
     steps
         .iter()

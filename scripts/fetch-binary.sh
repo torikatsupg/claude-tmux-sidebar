@@ -53,9 +53,10 @@ report() { # message
     return 0
 }
 
-# Checks a downloaded binary against its SHA-256 and the SSH signature made with the release key.
-# Prints the reason and fails when either does not hold.
-verify() { # file url
+# Checks a downloaded binary against its SHA-256 and the SSH signature made with the release key, and
+# that it is this version: the signature covers only the contents, so an older signed binary put under
+# this version's URL would otherwise pass. Prints the reason and fails when any of them does not hold.
+verify() { # file url version
     local sig expected reason=""
     sig=$(mktemp "$BIN.XXXXXX")
     if ! expected=$(curl -fsSL --retry 2 "$2.sha256"); then
@@ -68,6 +69,8 @@ verify() { # file url
         reason="could not download $2.sig"
     elif ! ssh-keygen -Y verify -f "$ALLOWED_SIGNERS" -I "$SIGNER" -n "$SIGNATURE_NAMESPACE" -s "$sig" <"$1" >/dev/null 2>&1; then
         reason="its signature does not verify (needs ssh-keygen from OpenSSH 8.1 or later)"
+    elif [ "$("$1" --version 2>/dev/null)" != "$NAME $3" ]; then
+        reason="it is not the $NAME $3 binary (the signature is genuine, but the binary reports another version)"
     fi
     rm -f "$sig"
     [ -z "$reason" ] || {
@@ -84,11 +87,11 @@ download() { # version
     command -v curl >/dev/null || return 1
     url="$RELEASE_URL/v$1/$NAME-$target"
     tmp=$(mktemp "$BIN.XXXXXX")
-    if ! curl -fsSL --retry 2 -o "$tmp" "$url"; then
+    if ! curl -fsSL --retry 2 -o "$tmp" "$url" || ! chmod 755 "$tmp"; then
         rm -f "$tmp"
         return 1
     fi
-    if ! reason=$(verify "$tmp" "$url"); then
+    if ! reason=$(verify "$tmp" "$url" "$1"); then
         rm -f "$tmp"
         report "$NAME: not installing the v$1 binary: $reason"
         return 2
