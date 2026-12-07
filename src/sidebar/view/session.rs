@@ -20,6 +20,9 @@ const MIN_NAME_WIDTH: usize = 12;
 const CONTEXT_WARN: u8 = 50;
 const CONTEXT_ALARM: u8 = 80;
 
+/// The pane title Claude Code sets before it has named the task.
+const PLACEHOLDER_TITLE: &str = "Claude Code";
+
 pub fn look(theme: &Theme, status: Status) -> (&'static str, Color) {
     match status {
         Status::Waiting => ("◆", theme.waiting),
@@ -55,11 +58,10 @@ pub fn line(model: &Model, claude: &Claude, width: usize, selected: bool) -> Lin
     Line::from([start, name_spans(model, claude, &name, selected), end].concat())
 }
 
-/// `└ fix the failing test…                42% `: the prompt lines up with the name above it.
+/// `└ fix the failing test…                42% `: the pane title lines up with the name above it.
 pub fn detail(model: &Model, claude: &Claude, width: usize) -> Line<'static> {
     let indent = indent(model, claude);
     let width = width.saturating_sub(indent.len());
-    let record = &claude.record;
     let theme = &model.theme;
     let windows = &model.snapshot.context_windows;
     let (context, color) = claude
@@ -72,9 +74,7 @@ pub fn detail(model: &Model, claude: &Claude, width: usize) -> Line<'static> {
     } else {
         text::width(&context) + 1
     };
-    let (text, style) = waiting_text(claude).map_or((record.prompt.clone(), theme.muted), |ask| {
-        (ask, theme.waiting)
-    });
+    let (text, style) = second_line(claude, theme);
     let prompt = truncate(&text, width.saturating_sub(3 + reserved));
     let gap = width.saturating_sub(3 + text::width(&prompt) + text::width(&context));
     Line::from(vec![
@@ -96,6 +96,31 @@ fn waiting_text(claude: &Claude) -> Option<String> {
     preview::ask(claude)
         .or(subagent_tool)
         .filter(|_| record.state == Status::Waiting)
+}
+
+/// What the second line says: what a waiting session asks for, else the pane title, else the last prompt.
+fn second_line(claude: &Claude, theme: &Theme) -> (String, Color) {
+    if let Some(ask) = waiting_text(claude) {
+        return (ask, theme.waiting);
+    }
+    let text = pane_title(claude).unwrap_or_else(|| claude.record.prompt.clone());
+    (text, theme.muted)
+}
+
+/// The title Claude Code gives its pane, which says what the session works on better than a short last
+/// prompt does. Its state mark (`✳`, a spinner frame; the format is not documented) is the first
+/// space-separated word when that has no letter or digit; it is dropped once, so a new mark needs no change
+/// here and `[WIP] fix` or `#123 fix` stay whole. `None` when nothing is left, or when only the placeholder
+/// Claude Code sets before it has a task title (`Claude Code`) is.
+fn pane_title(claude: &Claude) -> Option<String> {
+    let title = text::printable(&claude.pane.as_ref()?.title);
+    let (first, rest) = title.split_once(' ').unwrap_or((&title, ""));
+    let title = if first.chars().any(char::is_alphanumeric) {
+        title.as_str()
+    } else {
+        rest
+    };
+    (!title.is_empty() && title != PLACEHOLDER_TITLE).then(|| title.to_owned())
 }
 
 fn context_color(theme: &Theme, percent: u8) -> Color {
