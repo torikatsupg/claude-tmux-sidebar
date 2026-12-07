@@ -4,6 +4,7 @@
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 
+use super::cursor::Paint;
 use super::session_name as name;
 use super::window::number_first;
 use crate::session::Status;
@@ -33,10 +34,11 @@ pub fn look(theme: &Theme, status: Status) -> (&'static str, Color) {
 }
 
 /// `● 2:api main                         Bash 3s `.
-pub fn line(model: &Model, claude: &Claude, width: usize, selected: bool) -> Line<'static> {
+pub fn line(model: &Model, paint: Paint, claude: &Claude, width: usize) -> Line<'static> {
+    let theme = paint.theme;
     let indent = indent(model, claude);
     let width = width.saturating_sub(indent.len());
-    let (_, color) = look(&model.theme, claude.record.state);
+    let (_, color) = look(theme, claude.record.state);
     let right = truncate(
         &status_text(model, claude),
         width.saturating_sub(MIN_NAME_WIDTH),
@@ -46,23 +48,22 @@ pub fn line(model: &Model, claude: &Claude, width: usize, selected: bool) -> Lin
     let used = text::width(&name) + text::width(&branch) + text::width(&right);
     let start = vec![
         Span::raw(indent),
-        icon(model, claude.record.state),
+        icon(model, theme, claude.record.state),
         Span::raw(" "),
     ];
     let end = vec![
-        Span::styled(branch, model.theme.muted),
+        Span::styled(branch, theme.muted),
         Span::raw(" ".repeat(width.saturating_sub(3 + used))),
         Span::styled(right, color),
         Span::raw(" "),
     ];
-    Line::from([start, name_spans(model, claude, &name, selected), end].concat())
+    Line::from([start, name_spans(model, paint, claude, &name), end].concat())
 }
 
 /// `└ fix the failing test…                42% `: the pane title lines up with the name above it.
-pub fn detail(model: &Model, claude: &Claude, width: usize) -> Line<'static> {
+pub fn detail(model: &Model, theme: &Theme, claude: &Claude, width: usize) -> Line<'static> {
     let indent = indent(model, claude);
     let width = width.saturating_sub(indent.len());
-    let theme = &model.theme;
     let windows = &model.snapshot.context_windows;
     let (context, color) = claude
         .context(windows)
@@ -145,12 +146,12 @@ fn indent(model: &Model, claude: &Claude) -> String {
 
 /// The name, bold in the window you are in. With the cursor there too, the background is the cursor's,
 /// so the window number (or the whole name when it shows none) takes the accent color instead.
-fn name_spans(model: &Model, claude: &Claude, name: &str, selected: bool) -> Vec<Span<'static>> {
+fn name_spans(model: &Model, paint: Paint, claude: &Claude, name: &str) -> Vec<Span<'static>> {
     let here = here(model, claude);
     let style = Style::new().add_modifier(bold_if(here));
-    let pane = claude.pane.as_ref().filter(|_| here && selected);
+    let pane = claude.pane.as_ref().filter(|_| here && paint.selected);
     match pane {
-        Some(pane) => number_first(name, pane.window_index, style, model.theme.accent),
+        Some(pane) => number_first(name, pane.window_index, style, paint.theme.accent),
         None => vec![Span::styled(name.to_owned(), style)],
     }
 }
@@ -164,8 +165,8 @@ fn here(model: &Model, claude: &Claude) -> bool {
 }
 
 /// The status icon; a running session spins.
-pub(super) fn icon(model: &Model, status: Status) -> Span<'static> {
-    let (icon, color) = look(&model.theme, status);
+pub(super) fn icon(model: &Model, theme: &Theme, status: Status) -> Span<'static> {
+    let (icon, color) = look(theme, status);
     let spinner = SPINNER
         .get(model.frame % SPINNER.len())
         .filter(|_| status == Status::Running);

@@ -17,11 +17,11 @@ pub fn line(model: &Model, messages: &Messages, item: &Item, width: usize) -> Li
             let text = Some(text.as_str())
                 .filter(|t| !t.is_empty())
                 .unwrap_or(word(messages, *status));
-            lead(session::icon(model, *status), text, width)
+            lead(session::icon(model, theme, *status), text, width)
         }
         Item::More(text) => Line::raw(truncate(&format!("  {text}"), width)),
         Item::Count { count } => lead(
-            session::icon(model, Status::Running),
+            session::icon(model, theme, Status::Running),
             &format!("{} {count}", messages.agents),
             width,
         ),
