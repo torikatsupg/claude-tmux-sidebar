@@ -37,7 +37,7 @@ Press `prefix + b` to open the sidebar. For other ways to install, see [Install]
 | ✓ (cyan) | done | The turn has ended and nothing is left running |
 | ○ (gray) | idle | Just started, or 60 s without input |
 
-Each session shows its directory and git branch, with the tool in use and how long it has been in that status on the right. The line below shows the title Claude Code gives the pane (without its leading status mark) and how full the context window is (yellow from 50%, red from 80%). Without a title (none set yet, the mark alone, or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` set), and for a session outside tmux, it shows the last prompt you sent instead. The window index (`1:api`) appears only when the tmux session has more than one window. The rows of the window you are in have a slightly lighter background; when the cursor is on one of them, the window index is drawn in the accent color instead.
+Each session shows its directory and git branch, with the tool in use and how long it has been in that status on the right. The line below shows the title Claude Code gives the pane (without its leading status mark) and how full the context window is (yellow from 50%, red from 80%). Without a title (none set yet, the mark alone, the placeholder `Claude Code`, or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` set), and for a session outside tmux, it shows the last prompt you sent instead. The window index (`1:api`) appears only when the tmux session has more than one window. The rows of the window you are in have a slightly lighter background; when the cursor is on one of them, the window index is drawn in the accent color instead.
 
 ## Usage
 

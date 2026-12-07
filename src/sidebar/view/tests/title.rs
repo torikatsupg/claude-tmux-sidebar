@@ -47,6 +47,34 @@ fn a_title_without_a_mark_is_shown_whole() {
 }
 
 #[test]
+fn only_a_leading_word_without_letters_or_digits_is_dropped() {
+    for (title, shown) in [
+        ("✳ 未対応のIssue対応", "未対応のIssue対応"),
+        ("[WIP] fix", "[WIP] fix"),
+        ("#123 fix", "#123 fix"),
+        ("「承認」を直す", "「承認」を直す"),
+        ("✳ ✳ fix", "✳ fix"),
+    ] {
+        assert_eq!(
+            second_line(titled(title, Status::Done, true)),
+            format!("└ {shown}"),
+            "{title:?}"
+        );
+    }
+}
+
+#[test]
+fn the_placeholder_title_falls_back_to_the_prompt() {
+    for title in ["✳ Claude Code", "Claude Code", "⠋ Claude Code"] {
+        assert_eq!(
+            second_line(titled(title, Status::Done, true)),
+            "└ ok go ahead",
+            "{title:?}"
+        );
+    }
+}
+
+#[test]
 fn a_waiting_session_shows_what_it_waits_for() {
     assert_eq!(
         second_line(titled("✳ Fix the login test", Status::Waiting, true)),

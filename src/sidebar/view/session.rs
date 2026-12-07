@@ -20,6 +20,9 @@ const MIN_NAME_WIDTH: usize = 12;
 const CONTEXT_WARN: u8 = 50;
 const CONTEXT_ALARM: u8 = 80;
 
+/// The pane title Claude Code sets before it has named the task.
+const PLACEHOLDER_TITLE: &str = "Claude Code";
+
 pub fn look(theme: &Theme, status: Status) -> (&'static str, Color) {
     match status {
         Status::Waiting => ("◆", theme.waiting),
@@ -105,13 +108,19 @@ fn second_line(claude: &Claude, theme: &Theme) -> (String, Color) {
 }
 
 /// The title Claude Code gives its pane, which says what the session works on better than a short last
-/// prompt does. Its state mark (`✳`, a spinner frame; the format is not documented) is dropped by cutting
-/// everything before the first letter or digit, so a new mark needs no change here. `None` when nothing
-/// else is left.
+/// prompt does. Its state mark (`✳`, a spinner frame; the format is not documented) is the first
+/// space-separated word when that has no letter or digit; it is dropped once, so a new mark needs no change
+/// here and `[WIP] fix` or `#123 fix` stay whole. `None` when nothing is left, or when only the placeholder
+/// Claude Code sets before it has a task title (`Claude Code`) is.
 fn pane_title(claude: &Claude) -> Option<String> {
     let title = text::printable(&claude.pane.as_ref()?.title);
-    let title = title.trim_start_matches(|c: char| !c.is_alphanumeric());
-    (!title.is_empty()).then(|| title.to_owned())
+    let (first, rest) = title.split_once(' ').unwrap_or((&title, ""));
+    let title = if first.chars().any(char::is_alphanumeric) {
+        title.as_str()
+    } else {
+        rest
+    };
+    (!title.is_empty() && title != PLACEHOLDER_TITLE).then(|| title.to_owned())
 }
 
 fn context_color(theme: &Theme, percent: u8) -> Color {
