@@ -185,4 +185,5 @@ mod context_window;
 mod indent;
 mod label;
 mod preview;
+mod title;
 mod window;
