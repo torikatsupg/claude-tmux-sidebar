@@ -13,6 +13,7 @@ use crate::listing::GroupName;
 use crate::session::Status;
 use crate::text::truncate;
 
+mod cursor;
 mod panel;
 mod preview;
 mod session;
@@ -119,6 +120,11 @@ fn row_line(model: &Model, messages: &Messages, row: &Row, width: usize) -> Line
         Row::Session(claude) => session::line(model, claude, width, selected),
         Row::Detail(claude) => session::detail(model, claude, width),
         Row::Window(pane) => window::line(model, pane, width, selected),
+    };
+    let line = if selected {
+        cursor::recolor(line, &model.theme)
+    } else {
+        line
     };
     match background(model, row, selected) {
         Some(color) => fill(line, width, color),

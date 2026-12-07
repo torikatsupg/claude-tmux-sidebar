@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- On the cursor row, text the theme draws in `@cts_color_muted` (branch, the second line, context usage) is drawn in the default text color, and text drawn in `@cts_color_dim` is drawn in the muted color, so it stays readable on the cursor's grey background and keeps its place below the other text. Other rows are unchanged (#131).
+
 ## [0.14.0] - 2026-12-08
 
 ### Changed

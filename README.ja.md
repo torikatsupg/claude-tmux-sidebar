@@ -105,7 +105,7 @@ tmux が既に割り当てているキー（例: `C-b` は `send-prefix`）を�
 | 設定 | 色を付ける箇所 | 既定値 |
 |---|---|---|
 | `@cts_color_accent` | タイトルと、今いるウィンドウのカーソル行にあるウィンドウ番号 | `magenta` |
-| `@cts_color_cursor` | カーソル行の背景 | `colour237` |
+| `@cts_color_cursor` | カーソル行の背景。この行では補足の文字を既定の文字色、薄い文字を補足の色で描く | `colour237` |
 | `@cts_color_active` | 今いるウィンドウの行の背景 | `colour235` |
 | `@cts_color_muted` | 補足の文字（ブランチ、プロンプト、ヘルプの説明） | `colour245` |
 | `@cts_color_dim` | 薄い文字（区切り線、待機の印） | `brightblack` |
