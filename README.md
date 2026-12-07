@@ -159,10 +159,10 @@ The hooks read the value from `~/.cache/claude-tmux-sidebar/notify`, which the p
 
 - tmux 3.2+
 - Claude Code
-- macOS or Linux (arm64 / x86_64), with `curl` to download the prebuilt binary — or a [Rust toolchain](https://rustup.rs) to build it
+- macOS or Linux (arm64 / x86_64), with `curl` and `ssh-keygen` (OpenSSH 8.1 or later) to download and check the prebuilt binary — or a [Rust toolchain](https://rustup.rs) to build it
 - `jq`, only for `install.sh`
 
-On first run, the plugin downloads the binary for your platform from the matching GitHub release and checks its SHA-256, or builds it with `cargo` when no release binary fits. Release binaries carry a [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), which you can check with:
+On first run, the plugin downloads the binary for your platform from the matching GitHub release and checks its SHA-256 and its SSH signature (`ssh-keygen -Y verify` against the public key in [`scripts/allowed_signers`](scripts/allowed_signers), which the release workflow signs with). A binary that fails either check is not installed, and the plugin stops with an error instead of building. It builds with `cargo` only when the release has no binary for your platform. Release binaries also carry a [build provenance attestation](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations), which you can check with:
 
 ```sh
 gh attestation verify ~/.tmux/plugins/claude-tmux-sidebar/bin/claude-tmux-sidebar --repo torikatsupg/claude-tmux-sidebar

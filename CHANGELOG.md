@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow signs each binary with an SSH key (`<binary>.sig`, namespace `claude-tmux-sidebar-release`), and `scripts/fetch-binary.sh` installs a downloaded binary only when its SHA-256 and `ssh-keygen -Y verify` against the public key in `scripts/allowed_signers` both pass. A binary that fails the check, a missing `.sig`, or a missing or too old `ssh-keygen` (before OpenSSH 8.1) stops the install with an error and does not fall back to `cargo build`; a release without a binary for the platform still builds locally. Releases before this one have no `.sig`.
+
 ## [0.13.0] - 2026-12-02
 
 ### Added
