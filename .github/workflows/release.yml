@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the binaries, tags v<version> from Cargo.toml and publishes a GitHub release with them.
+# Builds the binaries, signs them, tags v<version> from Cargo.toml and publishes a GitHub release with them.
 # Run from the Actions tab: "Release" → "Run workflow" on main.
 on:
   workflow_dispatch:
@@ -99,8 +99,50 @@ jobs:
             dist/claude-tmux-sidebar-x86_64-unknown-linux-musl
             dist/claude-tmux-sidebar-aarch64-unknown-linux-musl
 
+  sign:
+    needs: [check, build]
+    # The only job that reads the signing key, from the "release" environment (main only). It has no
+    # permission beyond reading the repository, and runs nothing but ssh-keygen on the built binaries.
+    environment: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      # scripts/fetch-binary.sh checks these signatures against scripts/allowed_signers.
+      - name: Sign
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$RELEASE_SIGNING_KEY" >"$key"
+          for binary in dist/claude-tmux-sidebar-*; do
+            case "$binary" in *.sha256) continue ;; esac
+            ssh-keygen -Y sign -f "$key" -n claude-tmux-sidebar-release "$binary"
+          done
+      # Fails here, before anything is published, if the secret is not the key in allowed_signers.
+      - name: Verify
+        run: |
+          for binary in dist/claude-tmux-sidebar-*; do
+            case "$binary" in *.sha256 | *.sig) continue ;; esac
+            ssh-keygen -Y verify -f scripts/allowed_signers -I claude-tmux-sidebar-release \
+              -n claude-tmux-sidebar-release -s "$binary.sig" <"$binary"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signatures
+          path: dist/*.sig
+
   release:
-    needs: [check, attest]
+    needs: [check, attest, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: write

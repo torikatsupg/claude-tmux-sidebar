@@ -159,10 +159,10 @@ hook は tmux を待たずに済むよう、プラグインが tmux の読み込
 
 - tmux 3.2+
 - Claude Code
-- macOS または Linux（arm64 / x86_64）。ビルド済みバイナリのダウンロードに `curl`、または自前でビルドするなら [Rust ツールチェーン](https://rustup.rs)
+- macOS または Linux（arm64 / x86_64）。ビルド済みバイナリのダウンロードと検証に `curl` と `ssh-keygen`（OpenSSH 8.1 以降）、または自前でビルドするなら [Rust ツールチェーン](https://rustup.rs)
 - `jq`（`install.sh` を使う場合のみ）
 
-初回の起動時に、対応する GitHub Release から自分の環境向けのバイナリをダウンロードし、SHA-256 を検証します。合うバイナリが無ければ `cargo` でビルドします。リリースのバイナリには [build provenance attestation](https://docs.github.com/ja/actions/security-for-github-actions/using-artifact-attestations) が付いていて、次で確認できます:
+初回の起動時に、対応する GitHub Release から自分の環境向けのバイナリをダウンロードし、SHA-256 と SSH 署名（[`scripts/allowed_signers`](scripts/allowed_signers) の公開鍵に対する `ssh-keygen -Y verify`。リリースのワークフローがこの鍵で署名します）を検証します。どちらかに通らないバイナリは採用せず、ビルドにも切り替えずにエラーで止まります。`cargo` でビルドするのは、Release にお使いの環境向けのバイナリが無いときだけです。リリースのバイナリには、あわせて [build provenance attestation](https://docs.github.com/ja/actions/security-for-github-actions/using-artifact-attestations) が付いていて、次で確認できます:
 
 ```sh
 gh attestation verify ~/.tmux/plugins/claude-tmux-sidebar/bin/claude-tmux-sidebar --repo torikatsupg/claude-tmux-sidebar
