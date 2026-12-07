@@ -78,6 +78,41 @@ fn issue_131_cursor_row_dim_text_uses_the_muted_color() {
     assert_eq!(fgs_of(lines.get(4), "└"), vec![Some(Theme::DEFAULT.muted)]);
 }
 
+fn cursor_screen_with(theme: Theme) -> Vec<Line<'static>> {
+    let model = Model {
+        theme,
+        ..model_of(busy_claude(1, Some(84_000)), true)
+    };
+    lines(&model, &EN, WIDTH, model.height)
+}
+
+// issue-131/AC-2
+#[test]
+fn issue_131_cursor_row_dim_text_is_muted_even_when_muted_equals_dim() {
+    let same = Color::Indexed(240);
+    let lines = cursor_screen_with(Theme {
+        muted: same,
+        dim: same,
+        ..Theme::default()
+    });
+    assert_eq!(fgs_of(lines.get(4), "└"), vec![Some(same)]);
+    assert_eq!(
+        fgs_of(lines.get(4), "fix the failing"),
+        vec![Some(Color::Reset)]
+    );
+}
+
+// issue-131/AC-3
+#[test]
+fn issue_131_cursor_row_keeps_other_roles_that_share_the_muted_color() {
+    let muted = Theme::DEFAULT.muted;
+    let lines = cursor_screen_with(Theme {
+        done: muted,
+        ..Theme::default()
+    });
+    assert_eq!(fgs_of(lines.get(3), "2s"), vec![Some(muted)]);
+}
+
 // issue-131/AC-3
 #[test]
 fn issue_131_rows_other_than_the_cursor_keep_their_colors() {

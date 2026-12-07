@@ -5,8 +5,10 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
+use self::cursor::Paint;
 use super::preview::Mode;
 use super::rows::{self, Row};
+use super::theme::Theme;
 use super::update::Model;
 use crate::i18n::Messages;
 use crate::listing::GroupName;
@@ -109,22 +111,23 @@ fn title(model: &Model) -> Line<'static> {
 
 fn row_line(model: &Model, messages: &Messages, row: &Row, width: usize) -> Line<'static> {
     let selected = rows::owner(row).is_some_and(|k| model.selection.selected.as_ref() == Some(&k));
+    let theme = &if selected {
+        cursor::theme(&model.theme)
+    } else {
+        model.theme
+    };
+    let paint = Paint { theme, selected };
     let line = match row {
         Row::Gap => Line::default(),
-        Row::Empty(_) => empty(model, messages),
+        Row::Empty(_) => empty(model, theme, messages),
         Row::Heading(name) => heading(name, messages),
         Row::NamedSession { session, window } => {
             bold_line(truncate(&format!("{session}/{window}"), width))
         }
-        Row::WindowHeading(pane) => window::heading(model, pane, width),
-        Row::Session(claude) => session::line(model, claude, width, selected),
-        Row::Detail(claude) => session::detail(model, claude, width),
-        Row::Window(pane) => window::line(model, pane, width, selected),
-    };
-    let line = if selected {
-        cursor::recolor(line, &model.theme)
-    } else {
-        line
+        Row::WindowHeading(pane) => window::heading(model, theme, pane, width),
+        Row::Session(claude) => session::line(model, paint, claude, width),
+        Row::Detail(claude) => session::detail(model, theme, claude, width),
+        Row::Window(pane) => window::line(model, paint, pane, width),
     };
     match background(model, row, selected) {
         Some(color) => fill(line, width, color),
@@ -150,13 +153,11 @@ fn background(model: &Model, row: &Row, selected: bool) -> Option<Color> {
 }
 
 /// `none` where a Claude row's name would start.
-fn empty(model: &Model, messages: &Messages) -> Line<'static> {
+fn empty(model: &Model, theme: &Theme, messages: &Messages) -> Line<'static> {
     let indent = model.indent.at(usize::from(model.label.tree()));
     Line::styled(
         format!("{indent}  {}", messages.none),
-        Style::new()
-            .fg(model.theme.muted)
-            .add_modifier(Modifier::ITALIC),
+        Style::new().fg(theme.muted).add_modifier(Modifier::ITALIC),
     )
 }
 
