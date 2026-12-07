@@ -37,7 +37,7 @@ Press `prefix + b` to open the sidebar. For other ways to install, see [Install]
 | ✓ (cyan) | done | The turn has ended and nothing is left running |
 | ○ (gray) | idle | Just started, or 60 s without input |
 
-Each session shows its directory and git branch, with the tool in use and how long it has been in that status on the right. The line below shows the title Claude Code gives the pane (without its leading status mark) and how full the context window is (yellow from 50%, red from 80%). Without a title (none set yet, the mark alone, the placeholder `Claude Code`, or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` set), and for a session outside tmux, it shows the last prompt you sent instead. The window index (`1:api`) appears only when the tmux session has more than one window. The rows of the window you are in have a slightly lighter background; when the cursor is on one of them, the window index is drawn in the accent color instead.
+Each session shows its directory and git branch, with the tool in use and how long it has been in that status on the right. The line below shows the title Claude Code gives the pane (without its leading status mark) and how full the context window is (yellow from 50%, red from 80%). Without a title (none set yet, the mark alone, the placeholder `Claude Code`, or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE` set), and for a session outside tmux, it shows the last prompt you sent instead. What a row shows, and in which order, can be changed with `@cts_line*` (see [Row parts](#row-parts)). In the default tree (`@cts_label auto`) the window index is in the window's heading, not in the row; with `@cts_label dir` (the flat list) the row starts with it (`1:api`) when the tmux session has more than one window, and with `@cts_label window` always. The rows of the window you are in have a slightly lighter background; when the cursor is on one of them, its name is drawn in the accent color instead (only the window index, where the row shows one).
 
 ## Usage
 
@@ -105,10 +105,10 @@ Each color has its own option and takes one of these forms of a tmux color: a na
 
 | Option | Colors | Default |
 |---|---|---|
-| `@cts_color_accent` | the title, and the window index on the cursor row of your window | `magenta` |
+| `@cts_color_accent` | the title, and the name (or its window index) on the cursor row of your window | `magenta` |
 | `@cts_color_cursor` | the cursor row's background; on that row muted text is drawn in the default text color and dim text in the muted color | `colour237` |
 | `@cts_color_active` | the background of the rows of the window you are in | `colour235` |
-| `@cts_color_muted` | secondary text: branch, prompt, help labels | `colour245` |
+| `@cts_color_muted` | secondary text: branch, the second line (pane title or prompt), window headings, help labels | `colour245` |
 | `@cts_color_dim` | faint text: separator line, idle mark | `brightblack` |
 | `@cts_color_waiting` | the waiting mark, also in `cts status --color` | `yellow` |
 | `@cts_color_running` | the running mark, also in `cts status --color` | `green` |

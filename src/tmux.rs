@@ -88,13 +88,9 @@ pub fn panes_with(parts: &[String]) -> Vec<Pane> {
 
 /// The panes of one window.
 pub fn window_panes(window: WindowId) -> Vec<Pane> {
-    pane::parse(&output(&[
-        "list-panes",
-        "-t",
-        &window.to_string(),
-        "-F",
-        pane::FORMAT,
-    ]))
+    let format = pane::format(&[]);
+    let args = ["list-panes", "-t", &window.to_string(), "-F", &format];
+    pane::parse_with(&output(&args), 0)
 }
 
 /// Session names in tmux's own order.

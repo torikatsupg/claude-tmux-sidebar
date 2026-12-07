@@ -64,10 +64,10 @@ pub struct Pane {
     pub parts: Vec<String>,
 }
 
-/// The `list-panes -F` format that [`parse`] reads. A tab or newline in the command, directory or title
+/// The `list-panes -F` format that [`parse_with`] reads, before the fields of [`format`]. A tab or newline in the command, directory or title
 /// would split the fields or the line, so tmux turns them into spaces (`s/[TAB LF]/ /`). A pane nobody
 /// titled shows the host name as its title, so a title equal to the host name is left empty.
-pub const FORMAT: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_id}\t\
+const FORMAT: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_id}\t\
                           #{@cts_sidebar}\t#{pane_active}\t#{pane_last}\t#{window_active}\t#{session_windows}\t#{session_attached}\t#{s/[\t\n]/ /:pane_current_command}\t#{s/[\t\n]/ /:pane_current_path}\t#{?#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},,#{s/[\t\n]/ /:pane_title}}\t#{automatic-rename}\t#{window_name}";
 
 const WINDOW_NAME: &str = "#{window_name}";
@@ -81,11 +81,6 @@ pub fn format(names: &[String]) -> String {
         parts + "#{s/[\t\n]/ /;E:" + name + "}\t"
     });
     format!("{head}{parts}{WINDOW_NAME}")
-}
-
-/// Parses `list-panes -F FORMAT` output, skipping malformed lines.
-pub fn parse(output: &str) -> Vec<Pane> {
-    parse_with(output, 0)
 }
 
 /// Parses `list-panes -F` output of [`format`] with `parts` options, skipping malformed lines.

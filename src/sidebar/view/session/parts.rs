@@ -13,7 +13,7 @@ use crate::sidebar::styled;
 use crate::sidebar::theme::Theme;
 use crate::sidebar::update::Model;
 use crate::sidebar::view::cursor::Paint;
-use crate::sidebar::view::session_name::{self as name, MIN_BRANCH_WIDTH};
+use crate::sidebar::view::session_name as name;
 use crate::sidebar::view::window::number_first;
 use crate::text::{self, age};
 
@@ -22,6 +22,8 @@ const CONTEXT_WARN: u8 = 50;
 const CONTEXT_ALARM: u8 = 80;
 /// The pane title Claude Code sets before it has named the task.
 const PLACEHOLDER_TITLE: &str = "Claude Code";
+/// A branch squeezed below this many cells is dropped rather than cut to a stub.
+const MIN_BRANCH_WIDTH: usize = 4;
 
 /// The pieces of one place, left to right.
 pub fn pieces(model: &Model, paint: Paint, claude: &Claude, parts: &[Part]) -> Vec<Piece> {

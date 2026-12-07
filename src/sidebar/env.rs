@@ -18,7 +18,6 @@ pub struct Env<'a> {
     pub scope: snapshot::Scope,
     pub help: bool,
     pub indent: Indent,
-    pub parts: Parts,
     pub theme: Theme,
     pub preview: Preview,
     pub messages: &'static Messages,
@@ -35,15 +34,13 @@ impl<'a> Env<'a> {
     pub fn new(ctx: &'a Context, mode: Mode) -> Self {
         let lang = tmux::global_option("@cts_lang");
         let (answers, answered) = mpsc::channel();
-        let parts = Parts::from_options(tmux::global_option);
-        let scope = scope(ctx, mode, &parts);
+        let scope = scope(ctx, mode);
         let popup = scope.popup;
         Env {
             ctx,
             scope,
             help: tmux::global_option("@cts_help").as_deref() != Some("off"),
             indent: Indent::from_options(tmux::global_option),
-            parts,
             theme: Theme::from_options(tmux::global_option),
             preview: Preview {
                 rule: preview::border_color(
@@ -65,7 +62,7 @@ impl<'a> Env<'a> {
     }
 }
 
-fn scope(ctx: &Context, mode: Mode, parts: &Parts) -> snapshot::Scope {
+fn scope(ctx: &Context, mode: Mode) -> snapshot::Scope {
     let (me, popup) = match mode {
         Mode::Sidebar => (ctx.pane, false),
         Mode::Popup { origin } => (origin, true),
@@ -75,7 +72,7 @@ fn scope(ctx: &Context, mode: Mode, parts: &Parts) -> snapshot::Scope {
         popup,
         all_windows: tmux::global_option("@cts_all_windows").as_deref() == Some("on"),
         label: Label::from_options(tmux::global_option),
-        parts: parts.custom_names().to_vec(),
+        parts: Parts::from_options(tmux::global_option),
     }
 }
 

@@ -75,7 +75,7 @@ fn event_loop(terminal: &mut DefaultTerminal, env: &Env<'_>) -> io::Result<()> {
         help: env.help,
         label: env.scope.label,
         indent: env.indent,
-        parts: env.parts.clone(),
+        parts: env.scope.parts.clone(),
         theme: env.theme,
         preview: env.preview,
         home: env.home.clone(),

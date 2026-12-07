@@ -18,7 +18,9 @@ use crate::sidebar::update::Model;
 
 const SPINNER: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 /// The first line's left place keeps at least this many cells when its right place is long.
-const MIN_NAME_WIDTH: usize = 12;
+const LINE1_LEFT_MIN: usize = 12;
+/// The second line's left place keeps at least this many cells: its right place may take all but the last.
+const LINE2_LEFT_MIN: usize = 1;
 
 pub fn look(theme: &Theme, status: Status) -> (&'static str, Color) {
     match status {
@@ -44,7 +46,7 @@ pub fn line(model: &Model, paint: Paint, claude: &Claude, width: usize) -> Line<
     let places = Places {
         left: &parts.line1_left,
         right: &parts.line1_right,
-        keep: MIN_NAME_WIDTH,
+        keep: LINE1_LEFT_MIN,
         width,
     };
     draw(model, paint, claude, &places)
@@ -57,7 +59,7 @@ pub fn detail(model: &Model, paint: Paint, claude: &Claude, width: usize) -> Lin
     let places = Places {
         left: &parts.line2_left,
         right: &parts.line2_right,
-        keep: 1,
+        keep: LINE2_LEFT_MIN,
         width,
     };
     draw(model, paint, claude, &places)
