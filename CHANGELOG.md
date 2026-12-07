@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-08
+
 ### Changed
 
 - The release workflow signs each binary with an SSH key (`<binary>.sig`, namespace `claude-tmux-sidebar-release`), and `scripts/fetch-binary.sh` installs a downloaded binary only when its SHA-256 and `ssh-keygen -Y verify` against the public key in `scripts/allowed_signers` both pass and it reports the version of the checkout (so an older signed binary under a newer release's URL is refused). A binary that fails the check, a missing `.sig`, or a missing or too old `ssh-keygen` (before OpenSSH 8.1) stops the install with an error and does not fall back to `cargo build`; a release without a binary for the platform still builds locally. Releases before this one have no `.sig` (#125).
@@ -201,7 +203,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `install.sh` for manual setups, with `--hooks-only` and `--uninstall`.
 - Options: `@cts_width`, `@cts_toggle_key` (several keys allowed), `@cts_popup_key`, `@cts_next_key`, `@cts_prev_key`, `@cts_default`, `@cts_lang` (`en` / `ja`), `@cts_hook_index`.
 
-[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.11.0...v0.12.0
