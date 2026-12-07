@@ -1,5 +1,7 @@
 //! What a Claude session's two lines show and in which order, chosen by the `@cts_line*` tmux options.
 
+use std::collections::BTreeSet;
+
 const LINE1_LEFT: &str = "@cts_line1_left";
 const LINE1_RIGHT: &str = "@cts_line1_right";
 const LINE2_LEFT: &str = "@cts_line2_left";
@@ -46,6 +48,8 @@ pub struct Parts {
     pub line1_right: Vec<Part>,
     pub line2_left: Vec<Part>,
     pub line2_right: Vec<Part>,
+    /// The `@` options in use, each once, in the order they first appear.
+    names: Vec<String>,
 }
 
 impl Default for Parts {
@@ -55,6 +59,7 @@ impl Default for Parts {
             line1_right: DEFAULT_LINE1_RIGHT.to_vec(),
             line2_left: DEFAULT_LINE2_LEFT.to_vec(),
             line2_right: DEFAULT_LINE2_RIGHT.to_vec(),
+            names: Vec::new(),
         }
     }
 }
@@ -69,22 +74,37 @@ impl Parts {
                 .and_then(parse)
                 .unwrap_or_else(|| default.to_vec())
         };
-        Self {
+        let parts = Self {
             line1_left: place(LINE1_LEFT, &DEFAULT_LINE1_LEFT),
             line1_right: place(LINE1_RIGHT, &DEFAULT_LINE1_RIGHT),
             line2_left: place(LINE2_LEFT, &DEFAULT_LINE2_LEFT),
             line2_right: place(LINE2_RIGHT, &DEFAULT_LINE2_RIGHT),
+            names: Vec::new(),
+        };
+        Self {
+            names: parts.names_in_use(),
+            ..parts
         }
     }
 
     /// The `@` options in use, each once, in the order they first appear.
-    pub fn custom_names(&self) -> Vec<String> {
+    pub fn custom_names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// Where the option `name` is among [`Parts::custom_names`].
+    pub fn position(&self, name: &str) -> Option<usize> {
+        self.names.iter().position(|n| n == name)
+    }
+
+    fn names_in_use(&self) -> Vec<String> {
         let places = [
             &self.line1_left,
             &self.line1_right,
             &self.line2_left,
             &self.line2_right,
         ];
+        let mut seen = BTreeSet::new();
         places
             .into_iter()
             .flatten()
@@ -92,12 +112,9 @@ impl Parts {
                 Part::Custom(name) => Some(name),
                 Part::Builtin(_) => None,
             })
-            .fold(Vec::new(), |mut names, name| {
-                if !names.contains(name) {
-                    names.push(name.clone());
-                }
-                names
-            })
+            .filter(|name| seen.insert(name.as_str()))
+            .cloned()
+            .collect()
     }
 }
 

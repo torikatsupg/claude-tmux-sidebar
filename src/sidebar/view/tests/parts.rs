@@ -154,4 +154,5 @@ fn issue_130_a_branch_without_four_cells_is_dropped_whole() {
 }
 
 mod moved;
+mod narrow;
 mod style;

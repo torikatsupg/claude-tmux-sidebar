@@ -39,7 +39,7 @@ fn piece(model: &Model, paint: Paint, claude: &Claude, builtin: Builtin) -> Piec
     let state = claude.record.state;
     let (_, color) = look(theme, state);
     match builtin {
-        Builtin::Icon => Piece::new(vec![icon(model, theme, state)]),
+        Builtin::Icon => Piece::new(vec![icon(model, theme, state)]).whole(),
         Builtin::Name => Piece::new(name_spans(model, paint, claude)),
         Builtin::Branch => {
             Piece::styled(name::branch(model, claude), theme.muted).at_least(MIN_BRANCH_WIDTH)
@@ -50,7 +50,7 @@ fn piece(model: &Model, paint: Paint, claude: &Claude, builtin: Builtin) -> Piec
             let since = record.since.unwrap_or(record.updated_at);
             Piece::styled(age(model.now.saturating_sub(since)), color)
         }
-        Builtin::Corner => Piece::styled("└", theme.dim),
+        Builtin::Corner => Piece::styled("└", theme.dim).whole(),
         Builtin::Detail => {
             let (text, color) = second_line(claude, theme);
             Piece::styled(text, color)
@@ -59,7 +59,7 @@ fn piece(model: &Model, paint: Paint, claude: &Claude, builtin: Builtin) -> Piec
             let context = claude.context(&model.snapshot.context_windows);
             context.map_or_else(
                 || Piece::new(Vec::new()),
-                |c| Piece::styled(format!("{c}%"), context_color(theme, c)),
+                |c| Piece::styled(format!("{c}%"), context_color(theme, c)).whole(),
             )
         }
     }
@@ -67,10 +67,9 @@ fn piece(model: &Model, paint: Paint, claude: &Claude, builtin: Builtin) -> Piec
 
 /// What the option `name` expanded to for the session's pane; nothing without a pane.
 fn custom(model: &Model, claude: &Claude, name: &str) -> Piece {
-    let names = model.parts.custom_names();
-    let value = names
-        .iter()
-        .position(|n| n == name)
+    let value = model
+        .parts
+        .position(name)
         .and_then(|i| claude.pane.as_ref()?.parts.get(i));
     Piece::new(value.map(|v| styled::spans(v)).unwrap_or_default())
 }

@@ -75,7 +75,7 @@ fn scope(ctx: &Context, mode: Mode, parts: &Parts) -> snapshot::Scope {
         popup,
         all_windows: tmux::global_option("@cts_all_windows").as_deref() == Some("on"),
         label: Label::from_options(tmux::global_option),
-        parts: parts.custom_names(),
+        parts: parts.custom_names().to_vec(),
     }
 }
 
