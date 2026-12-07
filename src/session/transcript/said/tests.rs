@@ -1,12 +1,12 @@
 use super::*;
 
-fn assistant(content: &str, sidechain: bool) -> String {
+pub(super) fn assistant(content: &str, sidechain: bool) -> String {
     format!(
         r#"{{"type":"assistant","isSidechain":{sidechain},"message":{{"role":"assistant","content":[{content}]}}}}"#
     )
 }
 
-fn text(text: &str) -> String {
+pub(super) fn text(text: &str) -> String {
     format!(r#"{{"type":"text","text":"{text}"}}"#)
 }
 
@@ -120,7 +120,7 @@ fn a_subagent_tool_use_is_not_the_main_ask() {
     assert!(said(&side).pending.is_empty());
 }
 
-fn prompt(text: &str) -> String {
+pub(super) fn prompt(text: &str) -> String {
     format!(r#"{{"type":"user","message":{{"role":"user","content":"{text}"}}}}"#)
 }
 
