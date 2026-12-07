@@ -15,7 +15,7 @@ pub enum Row {
     Gap,
     Heading(GroupName),
     Session(Claude),
-    /// The line under a Claude session: its last prompt and context usage.
+    /// The line under a Claude session: its pane title (or last prompt) and context usage.
     Detail(Claude),
     /// The placeholder under a tmux session without Claude; it stands for that session.
     Empty(String),

@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - The panel of a done or idle session shows Claude Code's session recap in place of the end of the last reply when the recap is newer than that reply, without its trailing hint in parentheses (`(turn off recaps in /config)`, `(disable recaps in /config)`). Without a recap, or after a newer reply, the end of the reply shows as before; waiting and running sessions are unchanged (#127).
+- A row's second line shows the title Claude Code gives the pane (`pane_title`, without its leading status mark) in place of the last prompt, since the prompt is often a short "go ahead". A waiting session still shows what it asks for. With no title (none set, the mark alone, Claude Code's placeholder `Claude Code`, or `CLAUDE_CODE_DISABLE_TERMINAL_TITLE`), and for a session outside tmux, the last prompt is shown as before (#123).
 
 ## [0.13.0] - 2026-12-02
 
