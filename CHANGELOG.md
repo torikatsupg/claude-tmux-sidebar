@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-08
+
 ### Added
 
 - `@cts_line1_left`, `@cts_line1_right`, `@cts_line2_left` and `@cts_line2_right` choose the parts of a Claude row's two lines and their order: the built-in `icon`, `name`, `branch`, `tool`, `age`, `corner`, `detail` and `context`, `none`, and parts of your own, written as the name of another `@` option whose value is a tmux format expanded for each Claude pane (`#[...]` styles work; `#()` runs nothing). For example, a part can show a tag another tool sets with `tmux set -p -t "$TMUX_PANE" @my_tag api` as a badge. Unset, the rows look as before; a place with a word that is not a part keeps its default. The sidebar reads the four options when it opens (#130).
@@ -213,7 +215,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `install.sh` for manual setups, with `--hooks-only` and `--uninstall`.
 - Options: `@cts_width`, `@cts_toggle_key` (several keys allowed), `@cts_popup_key`, `@cts_next_key`, `@cts_prev_key`, `@cts_default`, `@cts_lang` (`en` / `ja`), `@cts_hook_index`.
 
-[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.0...v0.12.1
