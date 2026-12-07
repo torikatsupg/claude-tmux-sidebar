@@ -3,35 +3,29 @@
 use crate::session::live::Claude;
 use crate::sidebar::label::Label;
 use crate::sidebar::update::Model;
-use crate::text::{self, truncate};
 
 /// A branch squeezed below this many cells is dropped rather than cut to a stub.
-const MIN_BRANCH_WIDTH: usize = 4;
+pub(super) const MIN_BRANCH_WIDTH: usize = 4;
 
 pub(super) fn under_heading(model: &Model, claude: &Claude) -> bool {
     let pane = claude.pane.as_ref();
     pane.is_some_and(|p| model.label.window_heading(p))
 }
 
-/// The name and the muted text after it, cut to `room` cells together.
-pub(super) fn label(model: &Model, claude: &Claude, room: usize) -> (String, String) {
+/// The directory, or the tmux window with `@cts_label window`.
+pub(super) fn label(model: &Model, claude: &Claude) -> String {
     match model.label {
-        Label::Window => (truncate(&window(claude), room), String::new()),
-        Label::Dir | Label::Auto(_) => {
-            let numbered = !model.label.tree();
-            let name = truncate(&name(claude, numbered), room);
-            let branch = branch(claude.branch(), room.saturating_sub(text::width(&name)));
-            (name, branch)
-        }
+        Label::Window => window(claude),
+        Label::Dir | Label::Auto(_) => name(claude, !model.label.tree()),
     }
 }
 
-/// ` main` after the name, cut to `room` cells; empty when there is no branch or no room for it.
-fn branch(branch: &str, room: usize) -> String {
-    if branch.is_empty() || room < MIN_BRANCH_WIDTH + 1 {
-        return String::new();
+/// The git branch, shown with the directory but not with the window.
+pub(super) fn branch<'a>(model: &Model, claude: &'a Claude) -> &'a str {
+    match model.label {
+        Label::Window => "",
+        Label::Dir | Label::Auto(_) => claude.branch(),
     }
-    format!(" {}", truncate(branch, room - 1))
 }
 
 /// `window:directory` when the tmux session has several windows and `numbered`, otherwise just the

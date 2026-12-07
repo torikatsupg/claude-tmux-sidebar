@@ -2,7 +2,7 @@
 
 use unicode_width::UnicodeWidthStr;
 
-const ELLIPSIS: char = '…';
+pub const ELLIPSIS: char = '…';
 
 /// Display width in terminal cells (wide CJK characters count as two).
 pub fn width(s: &str) -> usize {
@@ -17,13 +17,16 @@ pub fn truncate(s: &str, max: usize) -> String {
     let Some(room) = max.checked_sub(1) else {
         return String::new();
     };
-    let kept = s
-        .char_indices()
+    format!("{}{ELLIPSIS}", prefix(s, room))
+}
+
+/// The longest start of `s` at most `max` cells wide.
+pub fn prefix(s: &str, max: usize) -> &str {
+    s.char_indices()
         .map(|(start, c)| start + c.len_utf8())
-        .map_while(|end| s.get(..end).filter(|prefix| width(prefix) <= room))
+        .map_while(|end| s.get(..end).filter(|prefix| width(prefix) <= max))
         .last()
-        .unwrap_or_default();
-    format!("{kept}{ELLIPSIS}")
+        .unwrap_or_default()
 }
 
 /// Compact age such as `42s`, `5m`, `3h` or `2d`.

@@ -81,6 +81,7 @@ set -g @cts_label auto        # rows: auto (sessions > windows > Claude) / dir (
 set -g @cts_single_window inline  # with auto, a named window alone in its session: inline / lines
 set -g @cts_all_windows off   # also list windows without Claude
 set -g @cts_indent 1          # spaces per level of the tree: 0-4
+set -g @cts_line1_left 'icon name branch'  # parts of each row: see Row parts below
 set -g @cts_notify off        # notify when Claude waits for you or is done: off / tmux / os / all
 set -g @cts_hook_index 77     # tmux hook array index (change only on conflicts)
 set -g @cts_color_accent '#D97757'  # colors: see below
@@ -125,6 +126,45 @@ echo "$input" | ~/.tmux/plugins/claude-tmux-sidebar/bin/cts statusline
 ```
 
 The command prints nothing, so the status line stays as it is.
+
+### Row parts
+
+A Claude row has two lines, and each line has a left and a right place. `@cts_line1_left`, `@cts_line1_right`, `@cts_line2_left` and `@cts_line2_right` list the parts of each place, separated by spaces. These are the defaults:
+
+```tmux
+set -g @cts_line1_left 'icon name branch'
+set -g @cts_line1_right 'tool age'
+set -g @cts_line2_left 'corner detail'
+set -g @cts_line2_right 'context'
+```
+
+| Part | Shows |
+|---|---|
+| `icon` | the status mark, spinning while Claude runs |
+| `name` | the directory, or the window as `index:name` with `@cts_label window` |
+| `branch` | the git branch (not with `@cts_label window`) |
+| `tool` | the tool in use, while Claude runs or waits |
+| `age` | how long the session has had its status |
+| `corner` | `└` |
+| `detail` | what a waiting session asks for, else the pane title, else the last prompt |
+| `context` | context window usage, colored from 50% and from 80% |
+
+A word that starts with `@` is a part of your own: the name of another option (letters, digits, `_` and `-` after the `@`) whose value is a tmux format, expanded for each Claude pane on every refresh. `none` alone leaves a place empty; an empty value counts as unset, since tmux does not tell them apart. A place with an unknown word, a bad `@` name, or `none` among other words keeps its default. Parts are one space apart, and an empty part takes its space with it.
+
+For example, to show a tag that another tool sets on a Claude pane with `tmux set -p -t "$TMUX_PANE" @my_tag api` as a badge before the tool:
+
+```tmux
+set -g @my_badge '#{?@my_tag,#[fg=black bg=cyan] #{@my_tag} ,}'
+set -g @cts_line1_right '@my_badge tool age'
+```
+
+In the value of a part, `#[...]` sets the style until the part ends, as in tmux's status line: `fg=` and `bg=` with the colors the `@cts_color_*` options take (`default` is the row's own), `bold`, `dim`, `italics`, `underscore`, `reverse`, `strikethrough`, `blink`, `hidden` and the same with `no` in front, `none`, and `default`. Words are separated by commas or spaces, and other words are ignored. `##` is a `#`. As in the status line, a `#[...]` that comes from a value the format inserts, such as a pane title or a pane option, sets the style too (`hidden`, or the same `fg` and `bg`, can hide text). A background you set stays on the cursor row and on the rows of your window. Control and invisible characters are dropped. `#()` runs nothing and gives an empty string, so a part cannot show the output of a command. A session outside tmux has no pane, so its `@` parts are empty.
+
+tmux looks up `@name` in the pane, then its window, its session and the global options, so a pane option with the same name as your part replaces the part's format in that pane: name parts differently from the pane options they read (`@my_badge` and `@my_tag` above). A part whose format expands itself with `#{E:…}`, directly or through other options, stops the tmux server, so take care with `E:` in a part.
+
+When a line is too narrow, its right place is fitted first and leaves at least 12 cells for the left one on the first line (one on the second); the left place gets the rest. A place keeps its first parts and is cut with `…` at the end, but `branch` is left out when it would get fewer than 4 cells, and `icon`, `corner` and `context` are never cut.
+
+The sidebar reads the four `@cts_line*` options when it opens, so reopen it after a change. The values of your own parts, and the pane options they read, are expanded again on every refresh.
 
 ## Status line and notifications
 

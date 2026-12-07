@@ -7,7 +7,7 @@ use super::effect;
 use super::preview::GitAsk;
 use super::preview::{self, Preview};
 use super::update::Msg;
-use super::{Mode, indent::Indent, label::Label, snapshot, theme::Theme};
+use super::{Mode, indent::Indent, label::Label, parts::Parts, snapshot, theme::Theme};
 use crate::context::Context;
 use crate::i18n::{self, Messages};
 use crate::tmux;
@@ -18,6 +18,7 @@ pub struct Env<'a> {
     pub scope: snapshot::Scope,
     pub help: bool,
     pub indent: Indent,
+    pub parts: Parts,
     pub theme: Theme,
     pub preview: Preview,
     pub messages: &'static Messages,
@@ -32,22 +33,17 @@ pub struct Env<'a> {
 
 impl<'a> Env<'a> {
     pub fn new(ctx: &'a Context, mode: Mode) -> Self {
-        let (me, popup) = match mode {
-            Mode::Sidebar => (ctx.pane, false),
-            Mode::Popup { origin } => (origin, true),
-        };
         let lang = tmux::global_option("@cts_lang");
         let (answers, answered) = mpsc::channel();
+        let parts = Parts::from_options(tmux::global_option);
+        let scope = scope(ctx, mode, &parts);
+        let popup = scope.popup;
         Env {
             ctx,
-            scope: snapshot::Scope {
-                me,
-                popup,
-                all_windows: tmux::global_option("@cts_all_windows").as_deref() == Some("on"),
-                label: Label::from_options(tmux::global_option),
-            },
+            scope,
             help: tmux::global_option("@cts_help").as_deref() != Some("off"),
             indent: Indent::from_options(tmux::global_option),
+            parts,
             theme: Theme::from_options(tmux::global_option),
             preview: Preview {
                 rule: preview::border_color(
@@ -66,6 +62,20 @@ impl<'a> Env<'a> {
     /// The key that opens the preview popup, when that is the preview.
     pub fn popup_key(&self) -> Option<char> {
         (self.preview.mode == preview::Mode::Popup).then_some(self.preview.key)
+    }
+}
+
+fn scope(ctx: &Context, mode: Mode, parts: &Parts) -> snapshot::Scope {
+    let (me, popup) = match mode {
+        Mode::Sidebar => (ctx.pane, false),
+        Mode::Popup { origin } => (origin, true),
+    };
+    snapshot::Scope {
+        me,
+        popup,
+        all_windows: tmux::global_option("@cts_all_windows").as_deref() == Some("on"),
+        label: Label::from_options(tmux::global_option),
+        parts: parts.custom_names().to_vec(),
     }
 }
 

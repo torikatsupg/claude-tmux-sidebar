@@ -7,10 +7,12 @@ pub mod headings;
 pub mod indent;
 mod input;
 pub mod label;
+pub mod parts;
 pub mod preview;
 pub mod rows;
 pub mod selection;
 pub mod snapshot;
+mod styled;
 pub mod theme;
 pub mod update;
 mod view;
@@ -73,6 +75,7 @@ fn event_loop(terminal: &mut DefaultTerminal, env: &Env<'_>) -> io::Result<()> {
         help: env.help,
         label: env.scope.label,
         indent: env.indent,
+        parts: env.parts.clone(),
         theme: env.theme,
         preview: env.preview,
         home: env.home.clone(),

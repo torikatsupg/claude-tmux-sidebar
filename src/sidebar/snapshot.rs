@@ -21,8 +21,8 @@ pub struct Snapshot {
     pub rows: Vec<Row>,
     /// The window the sidebar belongs to (or the popup was opened from).
     pub window: Option<WindowId>,
-    /// The pane the user works in, in that window.
-    pub focus: Option<Pane>,
+    /// The pane the user works in, in that window. Boxed: a pane is large, and the snapshot goes in a message.
+    pub focus: Option<Box<Pane>>,
     /// The sidebar pane itself has the focus.
     pub sidebar_active: bool,
     /// The list is in front of the user: a popup, or a sidebar with the focus in a window a client shows.
@@ -43,11 +43,13 @@ pub struct Scope {
     /// List the windows without Claude too (`@cts_all_windows`).
     pub all_windows: bool,
     pub label: Label,
+    /// The `@` options the rows show, read for each pane.
+    pub parts: Vec<String>,
 }
 
 /// Reads tmux, the state files and the transcripts that changed since `transcripts`.
 pub fn load(ctx: &Context, scope: &Scope, transcripts: Transcripts) -> (Snapshot, Transcripts) {
-    let panes = tmux::panes();
+    let panes = tmux::panes_with(&scope.parts);
     let claudes = live::load(&ctx.state_dir, &ctx.socket, &panes);
     let (claudes, transcripts) = with_transcripts(claudes, transcripts);
     let groups = listing::groups(&tmux::sessions(), &claudes);
@@ -96,7 +98,10 @@ pub fn from_parts(rows: Vec<Row>, panes: &[Pane], me: Option<PaneId>, popup: boo
     Snapshot {
         rows,
         window,
-        focus: window.and_then(|w| pane::focused(panes, w)).cloned(),
+        focus: window
+            .and_then(|w| pane::focused(panes, w))
+            .cloned()
+            .map(Box::new),
         sidebar_active: !popup && mine.is_some_and(|p| p.active),
         focused: popup || mine.is_some_and(|p| p.active && p.window_active && p.attached),
         redundant: !popup && mine.is_some_and(|p| redundant(panes, p)),
