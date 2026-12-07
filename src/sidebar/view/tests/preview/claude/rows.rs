@@ -118,8 +118,8 @@ fn a_waiting_row_shows_what_it_asks_for_in_place_of_the_prompt() {
 /// A waiting session whose hook reported `detail` (and `agent`), with `pending` calls in its transcript.
 fn waiting_on(detail: &str, agent: &str, pending: Vec<Ask>) -> Model {
     let said = Said {
-        reply: String::new(),
         pending,
+        ..Said::default()
     };
     with_record(claude_model(Status::Waiting, said, 30), |record| Record {
         detail: detail.to_owned(),

@@ -10,6 +10,8 @@ use serde_json::Value;
 pub struct Said {
     /// The text blocks of the last main-thread assistant message with text, without thinking or tool calls.
     pub reply: String,
+    /// Claude Code's recap of the session, when it came after the last reply; empty otherwise.
+    pub recap: String,
     /// The main-thread tool calls without a result since the user's last prompt, in call order: among them
     /// is what a waiting session asks for, or the tool a running one is using.
     pub pending: Vec<Ask>,
@@ -26,10 +28,20 @@ pub struct Ask {
 struct Entry {
     #[serde(rename = "type")]
     kind: String,
+    #[serde(default)]
+    subtype: String,
+    /// The text of a `system` entry such as the recap.
+    content: Option<String>,
     #[serde(default, rename = "isSidechain")]
     sidechain: bool,
     message: Option<Message>,
 }
+
+/// The `type` the recap's entry gets here, so that it keeps its place among the messages.
+const RECAP: &str = "recap";
+const AWAY_SUMMARY: &str = "away_summary";
+/// Claude Code ends a recap with this hint.
+const RECAP_HINT: &str = " (turn off recaps in /config)";
 
 #[derive(Deserialize)]
 struct Message {
@@ -44,15 +56,52 @@ const FIELDS: [&str; 6] = ["url", "pattern", "path", "query", "description", "pr
 pub fn said(text: &str) -> Said {
     let entries: Vec<(String, Vec<Value>)> = text
         .lines()
-        .filter(|line| line.contains("\"assistant\"") || line.contains("\"user\""))
+        .filter(|line| {
+            ["\"assistant\"", "\"user\"", AWAY_SUMMARY]
+                .iter()
+                .any(|kind| line.contains(kind))
+        })
         .filter_map(|line| serde_json::from_str::<Entry>(line).ok())
         .filter(|e| !e.sidechain)
-        .filter_map(|e| Some((e.kind, blocks(e.message?.content))))
+        .filter_map(entry)
         .collect();
     Said {
         reply: reply(&entries),
+        recap: recap(&entries),
         pending: pending(since_prompt(&entries)),
     }
+}
+
+/// A message, or the recap as a message of kind [`RECAP`].
+fn entry(e: Entry) -> Option<(String, Vec<Value>)> {
+    if e.kind == "system" {
+        let recap = e.content.filter(|_| e.subtype == AWAY_SUMMARY)?;
+        return Some((RECAP.to_owned(), blocks(Value::String(recap))));
+    }
+    Some((e.kind, blocks(e.message?.content)))
+}
+
+/// The last recap after the last reply, without Claude Code's hint to turn recaps off.
+fn recap(entries: &[(String, Vec<Value>)]) -> String {
+    let replied = entries.iter().rposition(|(kind, blocks)| {
+        kind == "assistant" && of_kind(blocks, "text").next().is_some()
+    });
+    let after = replied.map_or(entries, |i| entries.get(i + 1..).unwrap_or_default());
+    after
+        .iter()
+        .rev()
+        .filter(|(kind, _)| kind == RECAP)
+        .flat_map(|(_, blocks)| of_kind(blocks, "text"))
+        .filter_map(|b| b.get("text").and_then(Value::as_str))
+        .map(str::trim_end)
+        .map(|text| {
+            text.strip_suffix(RECAP_HINT)
+                .unwrap_or(text)
+                .trim()
+                .to_owned()
+        })
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
 }
 
 /// A message's content blocks; a prompt typed as plain text is one text block.

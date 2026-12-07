@@ -101,15 +101,15 @@ fn call(tool: &str, detail: &str) -> Ask {
 
 fn asking(command: &str) -> Said {
     Said {
-        reply: "All done.".to_owned(),
         pending: vec![call("Bash", command)],
+        ..replied("All done.")
     }
 }
 
 fn replied(text: &str) -> Said {
     Said {
         reply: text.to_owned(),
-        pending: vec![],
+        ..Said::default()
     }
 }
 
@@ -195,5 +195,6 @@ fn a_finished_session_shows_the_end_of_its_reply_then_tasks_and_changes() {
     );
 }
 
+mod recap;
 mod rows;
 mod short;
