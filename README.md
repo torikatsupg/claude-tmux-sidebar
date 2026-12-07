@@ -151,6 +151,8 @@ set -g @cts_line2_right 'context'
 
 A word that starts with `@` is a part of your own: the name of another option (letters, digits, `_` and `-` after the `@`) whose value is a tmux format, expanded for each Claude pane on every refresh. `none` alone leaves a place empty; an empty value counts as unset, since tmux does not tell them apart. A place with an unknown word, a bad `@` name, or `none` among other words keeps its default. Parts are one space apart, and an empty part takes its space with it.
 
+With both `@cts_line2_left` and `@cts_line2_right` set to `none`, each session takes one line. While either place has parts, the second line stays, even when its parts are empty.
+
 For example, to show a tag that another tool sets on a Claude pane with `tmux set -p -t "$TMUX_PANE" @my_tag api` as a badge before the tool:
 
 ```tmux

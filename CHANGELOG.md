@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 
 - `@cts_line1_left`, `@cts_line1_right`, `@cts_line2_left` and `@cts_line2_right` choose the parts of a Claude row's two lines and their order: the built-in `icon`, `name`, `branch`, `tool`, `age`, `corner`, `detail` and `context`, `none`, and parts of your own, written as the name of another `@` option whose value is a tmux format expanded for each Claude pane (`#[...]` styles work; `#()` runs nothing). For example, a part can show a tag another tool sets with `tmux set -p -t "$TMUX_PANE" @my_tag api` as a badge. Unset, the rows look as before; a place with a word that is not a part keeps its default. The sidebar reads the four options when it opens (#130).
+- With both `@cts_line2_left` and `@cts_line2_right` set to `none`, each session takes one line in the list; the cursor, scrolling and clicks follow the shorter rows. While either place has parts, the second line stays as before (#133).
 
 ### Changed
 

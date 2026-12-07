@@ -87,6 +87,11 @@ impl Parts {
         }
     }
 
+    /// A session has a second line unless both of its places are `none`, even when its parts are empty.
+    pub fn second_line(&self) -> bool {
+        !(self.line2_left.is_empty() && self.line2_right.is_empty())
+    }
+
     /// The `@` options in use, each once, in the order they first appear.
     pub fn custom_names(&self) -> &[String] {
         &self.names
