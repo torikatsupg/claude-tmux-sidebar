@@ -58,9 +58,16 @@ pub fn ask(claude: &Claude) -> Option<String> {
     })
 }
 
-/// Claude's last reply, made plain.
+/// Claude Code's recap when it is newer than Claude's last reply, else the reply, made plain.
 pub fn reply(claude: &Claude) -> Vec<String> {
-    tidy(claude.latest.as_ref().map_or("", |l| l.said.reply.as_str()))
+    let said = claude.latest.as_ref().map(|l| &l.said);
+    let recap = said.map_or("", |s| s.recap.as_str());
+    let text = if recap.is_empty() {
+        said.map_or("", |s| s.reply.as_str())
+    } else {
+        recap
+    };
+    tidy(text)
 }
 
 /// Markdown made plain enough to read: no code fences or heading marks, and at most one blank line in a row.
