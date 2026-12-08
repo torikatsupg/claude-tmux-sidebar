@@ -11,6 +11,7 @@ use crate::context::Context;
 use crate::listing;
 use crate::session::context_window::{self, ContextWindows};
 use crate::session::live::{self, Claude};
+use crate::session::pane_options;
 use crate::session::transcript::cache::Transcripts;
 use crate::tmux::{
     self,
@@ -52,6 +53,7 @@ pub struct Scope {
 pub fn load(ctx: &Context, scope: &Scope, transcripts: Transcripts) -> (Snapshot, Transcripts) {
     let panes = tmux::panes_with(scope.parts.custom_names());
     let claudes = live::load(&ctx.state_dir, &ctx.socket, &panes);
+    reconcile(scope, &panes, &claudes);
     let (claudes, transcripts) = with_transcripts(claudes, transcripts);
     let groups = listing::groups(&tmux::sessions(), &claudes);
     let windows = if scope.all_windows {
@@ -72,6 +74,15 @@ pub fn load(ctx: &Context, scope: &Scope, transcripts: Transcripts) -> (Snapshot
         )
     };
     (snapshot, transcripts)
+}
+
+/// Writes the pane options that the hooks missed (an older hook, a failed call, a crash), from one sidebar.
+fn reconcile(scope: &Scope, panes: &[Pane], claudes: &[Claude]) {
+    let args = Some(pane_options::reconcile(claudes, panes))
+        .filter(|args| !args.is_empty() && pane_options::writer(panes, scope.me, scope.popup));
+    if let Some(args) = args {
+        tmux::run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    }
 }
 
 /// `claudes` with what their transcripts say, reading only the transcripts that changed.

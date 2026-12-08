@@ -147,6 +147,7 @@ set -g @cts_line2_right 'context'
 | `age` | how long the session has had its status |
 | `corner` | `└` |
 | `detail` | what a waiting session asks for, else the pane title, else the last prompt |
+| `title` | the pane title alone, without the mark Claude Code puts before it; empty without a title |
 | `context` | context window usage, colored from 50% and from 80% |
 
 A word that starts with `@` is a part of your own: the name of another option (letters, digits, `_` and `-` after the `@`) whose value is a tmux format, expanded for each Claude pane on every refresh. `none` alone leaves a place empty; an empty value counts as unset, since tmux does not tell them apart. A place with an unknown word, a bad `@` name, or `none` among other words keeps its default. Parts are one space apart, and an empty part takes its space with it.
@@ -167,6 +168,27 @@ tmux looks up `@name` in the pane, then its window, its session and the global o
 When a line is too narrow, its right place is fitted first and leaves at least 12 cells for the left one on the first line (one on the second); the left place gets the rest. A place keeps its first parts and is cut with `…` at the end, but `branch` is left out when it would get fewer than 4 cells, and `icon`, `corner` and `context` are never cut.
 
 The sidebar reads the four `@cts_line*` options when it opens, so reopen it after a change. The values of your own parts, and the pane options they read, are expanded again on every refresh.
+
+### Status pane options
+
+Each Claude pane in tmux has three pane options that any tmux format can read: your own parts, `window-status-format`, `display -p` and so on.
+
+| Option | Value |
+|---|---|
+| `@cts_status` | `waiting`, `running`, `done` or `idle`, as the status mark shows it (a subagent waiting for you makes the session `waiting`) |
+| `@cts_tool` | while running or waiting, the tool as the `tool` part shows it, such as `Bash`, `mcp__github__create_pull_request`, `Question` or `Agent`, with only letters, digits, `_`, `.`, `:` and `-` kept, up to 64 characters; unset otherwise |
+| `@cts_session_id` | Claude Code's session ID |
+
+For example, to put a badge on waiting sessions only:
+
+```tmux
+set -g @my_badge '#{?#{==:#{@cts_status},waiting},#[fg=black bg=yellow] wait ,}'
+set -g @cts_line1_right '@my_badge tool age'
+```
+
+A value is unset rather than empty. The hook sets the options when a session starts and when its status or tool changes, so they stay right with the sidebar closed, and unsets them when the session ends, unless a newer session in the pane has set them since. With the sidebar open, it sets the values a hook could not write (an older version of the hooks, or tmux did not answer). It also unsets the values of a session that ended without its SessionEnd hook, such as one that crashed. A session outside tmux has no pane options.
+
+Options whose names start with `@cts_` belong to claude-tmux-sidebar: do not use the prefix for your own parts or options.
 
 ## Status line and notifications
 
@@ -195,7 +217,7 @@ set -g status-right '#(~/.tmux/plugins/claude-tmux-sidebar/bin/cts status --colo
 
 There is no notification when the client you used last shows the session's window, unless that window is zoomed into another pane. A session that already had the status is not notified again. Claude Code sends its own prompt notification about six seconds after a prompt opens, so it can arrive after you answered; one that arrives within five seconds of the session's previous hook is not notified. Only sessions running in tmux are notified.
 
-The hooks read the value from `~/.cache/claude-tmux-sidebar/notify`, which the plugin writes when tmux loads it, so that a hook never waits on tmux. After changing `@cts_notify`, reload the config with `tmux source ~/.tmux.conf`.
+The hooks read the value from `~/.cache/claude-tmux-sidebar/notify`, which the plugin writes when tmux loads it, so that a hook does not ask tmux for it. With `off`, a hook calls tmux only to set the [status pane options](#status-pane-options): once, when a session in tmux starts or its status or tool changes, giving up after 0.3 seconds. After changing `@cts_notify`, reload the config with `tmux source ~/.tmux.conf`.
 
 ## Requirements
 
@@ -236,7 +258,7 @@ Restart running Claude Code sessions to pick up the hooks.
 
 ## Privacy
 
-Everything stays on your machine. Each Claude session's status is kept in `~/.cache/claude-tmux-sidebar/<session_id>.json`, readable only by you and removed when the session ends. It holds the session ID, working directory, tool name, tmux pane, Claude's process ID, the path of the session's transcript and the first 200 characters of your last prompt. It also holds the subagents still running, with their descriptions. The sidebar reads the git branch, context usage and, for the preview, Claude's last reply, its session recap and pending tool call from the end of that transcript, and does not store them; for the branch and change summary it runs `git rev-parse --abbrev-ref HEAD` and `git diff --shortstat HEAD` in the directory of the selected session or window, and `git rev-parse --show-toplevel` in the other sessions' directories to tell whether they share a repository.
+Everything stays on your machine. Each Claude session's status is kept in `~/.cache/claude-tmux-sidebar/<session_id>.json`, readable only by you and removed when the session ends. It holds the session ID, working directory, tool name, tmux pane, Claude's process ID, the path of the session's transcript and the first 200 characters of your last prompt. It also holds the subagents still running, with their descriptions. The session ID, status and tool name are also set as options of the session's tmux pane, which anything that talks to your tmux server can read. The sidebar reads the git branch, context usage and, for the preview, Claude's last reply, its session recap and pending tool call from the end of that transcript, and does not store them; for the branch and change summary it runs `git rev-parse --abbrev-ref HEAD` and `git diff --shortstat HEAD` in the directory of the selected session or window, and `git rev-parse --show-toplevel` in the other sessions' directories to tell whether they share a repository.
 
 For debugging, start Claude with `CTS_DEBUG=1` to append raw hook payloads to `~/.cache/claude-tmux-sidebar/debug.log`. **The log contains your prompts and tool inputs** — delete it when done and check it before sharing.
 

@@ -6,6 +6,7 @@ pub mod tasks;
 pub mod transition;
 
 use std::io;
+use std::time::Duration;
 
 use compose::compose;
 use event::{Event, Payload};
@@ -14,9 +15,11 @@ use transition::Outcome;
 use crate::context::{self, Context};
 use crate::notify;
 use crate::process;
-use crate::session::{Record, Task, lock, store, valid_session_id};
+use crate::session::{Record, Task, lock, pane_options, store, valid_session_id};
+use crate::tmux::pane::PaneId;
 
 const DEBUG_LOG: &str = "debug.log";
+const TMUX_DEADLINE: Duration = Duration::from_millis(300);
 
 /// Handles one payload. A hook must never fail Claude, so errors are swallowed.
 pub fn run(ctx: &Context, input: &str) {
@@ -58,6 +61,7 @@ fn record(
         Outcome::Ignore => prev.map_or(Ok(None), |prev| retask(ctx, prev, tasks).map(|()| None)),
         Outcome::Remove => {
             store::remove_session(&store::path(&ctx.state_dir, &payload.session_id));
+            unpublish(ctx, &payload.session_id);
             Ok(None)
         }
         Outcome::Update(change) => {
@@ -67,9 +71,44 @@ fn record(
                 ..compose(payload, prev.as_ref(), change, &origin)
             };
             store::write(&ctx.state_dir, &record)?;
+            publish(ctx, prev.as_ref(), &record, event);
             Ok(Some((prev, record)))
         }
     }
+}
+
+/// Sets the session's pane options when they change. Under the lock, so that hooks write them in order.
+fn publish(ctx: &Context, prev: Option<&Record>, record: &Record, event: &Event<'_>) {
+    let started = matches!(event, Event::SessionStart { .. });
+    let Some(pane) = tmux_pane(ctx).filter(|_| pane_options::changed(prev, record, started)) else {
+        return;
+    };
+    if let Some(values) = pane_options::of(record) {
+        tmux(ctx, &pane_options::set(pane, &values));
+    }
+}
+
+fn unpublish(ctx: &Context, session_id: &str) {
+    if let Some(args) = tmux_pane(ctx).and_then(|pane| pane_options::unset_owned(pane, session_id))
+    {
+        tmux(ctx, &args);
+    }
+}
+
+/// The pane the hook runs in, only with `TMUX` set too: without it, tmux would talk to its default server.
+fn tmux_pane(ctx: &Context) -> Option<PaneId> {
+    ctx.pane.filter(|_| !ctx.socket.is_empty())
+}
+
+/// Runs tmux on the server the hook runs under (`-S`, so that a stale `TMUX` cannot reach another server),
+/// giving up after a deadline so that a stuck server never holds Claude up; the sidebar writes what a
+/// failed call missed.
+fn tmux(ctx: &Context, args: &[String]) {
+    let all: Vec<String> = ["-S".to_owned(), ctx.socket.clone()]
+        .into_iter()
+        .chain(args.iter().cloned())
+        .collect();
+    let _ = process::run_with_timeout("tmux", &all, TMUX_DEADLINE);
 }
 
 /// An event that leaves the status alone may still end a subagent; only the tasks change then.
@@ -97,5 +136,17 @@ impl Origin {
             pid: prev.and_then(|r| r.pid).or_else(process::claude_ancestor),
             now: context::now(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The hook holds the session lock during its tmux call, so the lock wait must outlast two deadlines
+    // with room to spare, or quick hooks behind a slow tmux would lose their updates.
+    #[test]
+    fn the_lock_wait_outlasts_two_tmux_deadlines() {
+        assert!(lock::WAIT > TMUX_DEADLINE * 2 + Duration::from_millis(500));
     }
 }

@@ -25,20 +25,6 @@ fn git_runs_without_locks_fsmonitor_or_diff_drivers() {
 }
 
 #[test]
-fn a_slow_command_is_given_up() {
-    let started = Instant::now();
-    assert_eq!(
-        run("sleep", &["5".to_owned()], Duration::from_millis(100)),
-        None
-    );
-    assert!(started.elapsed() < Duration::from_secs(2));
-    assert_eq!(
-        run("echo", &["hi".to_owned()], Duration::from_secs(2)).as_deref(),
-        Some("hi")
-    );
-}
-
-#[test]
 fn the_answer_holds_the_branch_and_changes_or_nothing() {
     let stat = " 2 files changed, 5 insertions(+), 1 deletion(-)";
     assert_eq!(

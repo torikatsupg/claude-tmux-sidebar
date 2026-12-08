@@ -29,8 +29,9 @@ use ratatui::crossterm::execute;
 
 use self::{effect::Next, env::Env};
 use crate::context::{self, Context};
-use crate::session::store;
 use crate::session::transcript::cache::Transcripts;
+use crate::session::{pane_options, store};
+use crate::tmux;
 use crate::tmux::pane::PaneId;
 use update::{Effect, Model, Msg};
 
@@ -57,6 +58,11 @@ struct Loop {
 }
 
 pub fn run(ctx: &Context, mode: Mode) -> io::Result<()> {
+    if let (Mode::Sidebar, Some(pane)) = (&mode, ctx.pane) {
+        // Before the first list, so that the election sees it; an older sidebar never sets it.
+        let args = pane_options::mark_reconciler(pane);
+        tmux::run(&args.iter().map(String::as_str).collect::<Vec<_>>());
+    }
     let env = Env::new(ctx, mode);
     ratatui::run(|terminal| {
         execute!(io::stdout(), EnableMouseCapture, EnableFocusChange)?;

@@ -1,6 +1,10 @@
 //! tmux panes as parsed from `list-panes`, and the ids that name them.
 
+mod published;
+
 use std::fmt;
+
+pub use published::Published;
 
 /// A pane id such as `%12`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -49,6 +53,8 @@ pub struct Pane {
     pub session_windows: u32,
     pub window_id: WindowId,
     pub sidebar: bool,
+    /// A sidebar of this version, which reconciles the pane options (`@cts_reconciler`); an older one never does.
+    pub reconciler: bool,
     pub active: bool,
     pub last: bool,
     pub window_active: bool,
@@ -62,16 +68,19 @@ pub struct Pane {
     pub title: String,
     /// The values of the options [`format`] was asked for, in its order, expanded for this pane.
     pub parts: Vec<String>,
+    /// The Claude session's values the pane options hold now.
+    pub published: Published,
 }
 
 /// The `list-panes -F` format that [`parse_with`] reads, before the fields of [`format`]. A tab or newline in the command, directory or title
 /// would split the fields or the line, so tmux turns them into spaces (`s/[TAB LF]/ /`). A pane nobody
 /// titled shows the host name as its title, so a title equal to the host name is left empty.
 const FORMAT: &str = "#{pane_id}\t#{session_name}\t#{window_index}\t#{pane_index}\t#{window_id}\t\
-                          #{@cts_sidebar}\t#{pane_active}\t#{pane_last}\t#{window_active}\t#{session_windows}\t#{session_attached}\t#{s/[\t\n]/ /:pane_current_command}\t#{s/[\t\n]/ /:pane_current_path}\t#{?#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},,#{s/[\t\n]/ /:pane_title}}\t#{automatic-rename}\t#{window_name}";
+                          #{?#{@cts_reconciler},2,#{@cts_sidebar}}\t#{pane_active}\t#{pane_last}\t#{window_active}\t#{session_windows}\t#{session_attached}\t#{s/[\t\n]/ /:pane_current_command}\t#{s/[\t\n]/ /:pane_current_path}\t#{?#{||:#{==:#{pane_title},#{host}},#{==:#{pane_title},#{host_short}}},,#{s/[\t\n]/ /:pane_title}}\t#{automatic-rename}\t\
+                          #{s/[\t\n]/ /:@cts_session_id}\t#{s/[\t\n]/ /:@cts_status}\t#{s/[\t\n]/ /:@cts_tool}\t#{window_name}";
 
 const WINDOW_NAME: &str = "#{window_name}";
-const FIELDS: usize = 16;
+const FIELDS: usize = 19;
 
 /// [`FORMAT`] with a field for each `@` option of `names` (letters, digits, `_`, `-`) before the window's
 /// name. Each holds a format expanded for the pane (`E:`); an error in it empties only its own field.
@@ -103,12 +112,17 @@ fn parse_line(line: &str, parts: usize) -> Option<Pane> {
         path,
         title,
         automatic_rename,
+        session_id,
+        status,
+        tool,
     ] = fields
     else {
         return None;
     };
+    let published = [session_id, status, tool].map(|&v| v.to_owned());
     Some(Pane {
         parts: values.iter().map(|&v| v.to_owned()).collect(),
+        published: Published::from(published),
         window_name: (*window_name).to_owned(),
         window_named: *automatic_rename == "0",
         attached: *attached != "0",
@@ -143,7 +157,8 @@ fn parse_fields(fields: &[&str]) -> Option<Pane> {
         pane_index: pane_index.parse().ok()?,
         session_windows: session_windows.parse().ok()?,
         window_id: WindowId::parse(window_id)?,
-        sidebar: *sidebar == "1",
+        sidebar: matches!(*sidebar, "1" | "2"),
+        reconciler: *sidebar == "2",
         active: *active == "1",
         last: *last == "1",
         window_active: *window_active == "1",
@@ -170,25 +185,7 @@ pub fn sidebar_of(panes: &[Pane], window: WindowId) -> Option<&Pane> {
 }
 
 #[cfg(test)]
-pub mod fixture {
-    use super::{Pane, PaneId, WindowId};
-
-    /// A pane of session `s` with pane index equal to its id.
-    pub fn pane(id: u32, window: u32) -> Pane {
-        Pane {
-            id: PaneId(id),
-            session: "s".to_owned(),
-            window_index: window,
-            window_name: "zsh".to_owned(),
-            pane_index: id,
-            session_windows: 1,
-            window_id: WindowId(window),
-            window_active: true,
-            attached: true,
-            ..Pane::default()
-        }
-    }
-}
+pub mod fixture;
 
 #[cfg(test)]
 mod tests;

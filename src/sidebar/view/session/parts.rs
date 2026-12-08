@@ -46,7 +46,7 @@ fn piece(model: &Model, paint: Paint, claude: &Claude, builtin: Builtin) -> Piec
         Builtin::Branch => {
             Piece::styled(name::branch(model, claude), theme.muted).at_least(MIN_BRANCH_WIDTH)
         }
-        Builtin::Tool => Piece::styled(tool(claude), color),
+        Builtin::Tool => Piece::styled(claude.record.tool(), color),
         Builtin::Age => {
             let record = &claude.record;
             let since = record.since.unwrap_or(record.updated_at);
@@ -57,6 +57,7 @@ fn piece(model: &Model, paint: Paint, claude: &Claude, builtin: Builtin) -> Piec
             let (text, color) = second_line(claude, theme);
             Piece::styled(text, color)
         }
+        Builtin::Title => Piece::styled(pane_title(claude).unwrap_or_default(), theme.muted),
         Builtin::Context => {
             let context = claude.context(&model.snapshot.context_windows);
             context.map_or_else(
@@ -74,17 +75,6 @@ fn custom(model: &Model, claude: &Claude, name: &str) -> Piece {
         .position(name)
         .and_then(|i| claude.pane.as_ref()?.parts.get(i));
     Piece::new(value.map(|v| styled::spans(v)).unwrap_or_default())
-}
-
-/// The tool, only while running or waiting; the icon already shows the status.
-fn tool(claude: &Claude) -> String {
-    let record = &claude.record;
-    let busy = matches!(record.state, Status::Running | Status::Waiting);
-    if busy {
-        record.detail.clone()
-    } else {
-        String::new()
-    }
 }
 
 /// While waiting, what Claude asks for, which tells what to allow without opening the session. A subagent's

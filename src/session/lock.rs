@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 /// How long a hook waits for the lock.
-const WAIT: Duration = Duration::from_millis(1500);
+pub const WAIT: Duration = Duration::from_millis(1500);
 /// A lock this old was left by a hook that died; it is taken over.
 const STALE: Duration = Duration::from_secs(10);
 const RETRY: Duration = Duration::from_millis(5);
