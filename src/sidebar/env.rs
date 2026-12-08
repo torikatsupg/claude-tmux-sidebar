@@ -3,7 +3,11 @@
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::Instant;
 
-use super::effect;
+use super::commands::{self, Commands};
+use super::effect::{
+    self,
+    command::{self, Exec, Runner},
+};
 use super::preview::GitAsk;
 use super::preview::{self, Preview};
 use super::update::Msg;
@@ -28,6 +32,8 @@ pub struct Env<'a> {
     pub answered: Receiver<Msg>,
     /// The spinner runs on the clock, not on the number of events.
     pub started: Instant,
+    pub commands: Commands,
+    pub runner: Runner,
 }
 
 impl<'a> Env<'a> {
@@ -36,6 +42,9 @@ impl<'a> Env<'a> {
         let (answers, answered) = mpsc::channel();
         let scope = scope(ctx, mode);
         let popup = scope.popup;
+        let commands = commands(&scope);
+        let home = std::env::var("HOME").unwrap_or_default();
+        let runner = runner(ctx, &commands, &home);
         Env {
             ctx,
             scope,
@@ -49,10 +58,12 @@ impl<'a> Env<'a> {
                 ..in_popup(Preview::from_options(tmux::global_option), popup)
             },
             messages: i18n::messages(lang.as_deref()),
-            home: std::env::var("HOME").unwrap_or_default(),
+            home,
             git: effect::git::worker(answers),
             answered,
             started: Instant::now(),
+            runner,
+            commands,
         }
     }
 
@@ -74,6 +85,35 @@ fn scope(ctx: &Context, mode: Mode) -> snapshot::Scope {
         label: Label::from_options(tmux::global_option),
         parts: Parts::from_options(tmux::global_option),
     }
+}
+
+/// The command parts' commands as the user wrote them; they are not tmux formats, so a `$` in them is the
+/// shell's.
+fn commands(scope: &snapshot::Scope) -> Commands {
+    let names = scope.parts.command_names();
+    let escaped = !names.is_empty() && tmux::escapes_dollars();
+    Commands::from_options(names, |name| {
+        let value = tmux::global_option(name)?;
+        Some(if escaped {
+            commands::unescape_dollars(&value)
+        } else {
+            value
+        })
+    })
+}
+
+fn runner(ctx: &Context, commands: &Commands, home: &str) -> Runner {
+    let exec = Exec {
+        launcher: vec![ctx.exe.to_string_lossy().into_owned(), "detach".to_owned()],
+        shell: commands.shell.clone(),
+        home: home.to_owned(),
+        timeout: command::TIMEOUT,
+    };
+    let runner = Runner::start(exec, ctx.state_dir.clone());
+    if !commands.list.is_empty() {
+        runner.stop_on_signals();
+    }
+    runner
 }
 
 /// tmux opens no popup over another, so the list's own popup shows the preview below the list instead.

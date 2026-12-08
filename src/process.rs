@@ -3,6 +3,7 @@
 
 use std::io::Read;
 use std::iter;
+use std::os::unix::process::CommandExt;
 use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -20,6 +21,19 @@ pub fn alive(pid: u32) -> bool {
         .ok()
         .and_then(Pid::from_raw)
         .is_none_or(|pid| test_kill_process(pid).err() != Some(Errno::SRCH))
+}
+
+/// Replaces this process with `argv` in a session of its own, which has no terminal and is its own process
+/// group. Under the sidebar's terminal, an interactive shell (`bash -ic`) would stop, or take the terminal
+/// from the sidebar. Returns only on failure.
+pub fn exec_detached(argv: &[String]) -> std::io::Error {
+    let Some((program, rest)) = argv.split_first() else {
+        return std::io::Error::other("no program");
+    };
+    match rustix::process::setsid() {
+        Ok(_) => Command::new(program).args(rest).exec(),
+        Err(error) => error.into(),
+    }
 }
 
 /// The pid of the Claude Code process among this process's ancestors.

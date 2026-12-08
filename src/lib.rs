@@ -44,6 +44,11 @@ pub fn run(command: Command, ctx: &Context) -> ExitCode {
         Command::Hook => hook::run(ctx, &read_stdin()),
         Command::Statusline => session::statusline::run(ctx, &read_stdin()),
         Command::Version => print_version(),
+        Command::Detach { argv } => {
+            let error = process::exec_detached(&argv);
+            eprintln!("claude-tmux-sidebar: {error}");
+            return ExitCode::FAILURE;
+        }
         Command::Sidebar => return interactive(ctx, Mode::Sidebar),
         Command::PopupUi { origin } => return interactive(ctx, Mode::Popup { origin }),
     }

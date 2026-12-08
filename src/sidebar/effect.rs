@@ -1,5 +1,6 @@
 //! Runs the effects that [`update`](super::update::update) asks for.
 
+pub mod command;
 pub mod git;
 
 use std::sync::mpsc::Sender;

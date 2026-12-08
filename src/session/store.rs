@@ -1,5 +1,7 @@
 //! Reading and writing state files. The directory and files are private to the user.
 
+pub mod outputs;
+
 use std::fs::{self, DirBuilder, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
@@ -135,6 +137,7 @@ pub fn remove_session(state_file: &Path) {
     for status in ALERTS {
         remove(&alert_path(state_file, status));
     }
+    outputs::remove_session(state_file);
 }
 
 /// The statuses a session is notified about, each with its own marker file.

@@ -1,6 +1,7 @@
 //! `sidebar` / `popup-ui`: the interactive list. The event loop is a fold over steps; each step draws,
 //! reads input, applies the pure [`update`](update::update) and runs the resulting effects.
 
+mod commands;
 mod effect;
 mod env;
 pub mod headings;
@@ -19,6 +20,7 @@ mod view;
 
 use std::io;
 use std::ops::ControlFlow;
+use std::path::Path;
 use std::time::{Duration, Instant, SystemTime};
 
 use ratatui::DefaultTerminal;
@@ -29,6 +31,7 @@ use ratatui::crossterm::execute;
 
 use self::{effect::Next, env::Env};
 use crate::context::{self, Context};
+use crate::session::store::outputs;
 use crate::session::transcript::cache::Transcripts;
 use crate::session::{pane_options, store};
 use crate::tmux;
@@ -53,9 +56,12 @@ pub enum Mode {
 struct Loop {
     model: Model,
     loaded_at: Instant,
-    mtime: Option<SystemTime>,
+    mtimes: Mtimes,
     transcripts: Transcripts,
 }
+
+/// The state directory's and the command outputs' modification times.
+type Mtimes = [Option<SystemTime>; 2];
 
 pub fn run(ctx: &Context, mode: Mode) -> io::Result<()> {
     if let (Mode::Sidebar, Some(pane)) = (&mode, ctx.pane) {
@@ -92,7 +98,7 @@ fn event_loop(terminal: &mut DefaultTerminal, env: &Env<'_>) -> io::Result<()> {
     let start = Loop {
         model,
         loaded_at: Instant::now(),
-        mtime: None,
+        mtimes: [None; 2],
         transcripts: Transcripts::default(),
     };
     steps(terminal, env, start).break_value().unwrap_or(Ok(()))
@@ -164,18 +170,30 @@ fn settle(env: &Env<'_>, model: Model, effects: &[Effect]) -> Flow<(Model, bool)
 }
 
 fn due(env: &Env<'_>, state: &Loop) -> bool {
-    state.loaded_at.elapsed() >= RELOAD_EVERY || store::mtime(&env.ctx.state_dir) != state.mtime
+    state.loaded_at.elapsed() >= RELOAD_EVERY || mtimes(&env.ctx.state_dir) != state.mtimes
 }
 
+/// A new command output, written by this list or another, changes the second.
+fn mtimes(state_dir: &Path) -> Mtimes {
+    [
+        store::mtime(state_dir),
+        store::mtime(&outputs::dir(state_dir)),
+    ]
+}
+
+/// Reads the snapshot, and hands the command parts that a shown list asks for to the runner.
 fn reload(env: &Env<'_>, state: Loop) -> Flow<Loop> {
     let (snapshot, transcripts) = snapshot::load(env.ctx, &env.scope, state.transcripts);
-    let mtime = store::mtime(&env.ctx.state_dir);
+    let mtimes = mtimes(&env.ctx.state_dir);
+    if snapshot.shown && !snapshot.redundant {
+        env.runner.send(env.commands.jobs(&snapshot.rows));
+    }
     let (model, effects) = update::update(state.model, Msg::Loaded(snapshot));
     let (model, _) = settle(env, model, &effects)?;
     ControlFlow::Continue(Loop {
         model,
         loaded_at: Instant::now(),
-        mtime,
+        mtimes,
         transcripts,
     })
 }

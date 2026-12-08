@@ -150,7 +150,7 @@ set -g @cts_line2_right 'context'
 | `title` | the pane title alone, without the mark Claude Code puts before it; empty without a title |
 | `context` | context window usage, colored from 50% and from 80% |
 
-A word that starts with `@` is a part of your own: the name of another option (letters, digits, `_` and `-` after the `@`) whose value is a tmux format, expanded for each Claude pane on every refresh. `none` alone leaves a place empty; an empty value counts as unset, since tmux does not tell them apart. A place with an unknown word, a bad `@` name, or `none` among other words keeps its default. Parts are one space apart, and an empty part takes its space with it.
+A word that starts with `@` is a part of your own: the name of another option (letters, digits, `_` and `-` after the `@`) whose value is a tmux format, expanded for each Claude pane on every refresh. `none` alone leaves a place empty; an empty value counts as unset, since tmux does not tell them apart. A place with an unknown word, a bad `@` name, or `none` among other words keeps its default. Parts are one space apart, and an empty part takes its space with it. A word that starts with `@cts_cmd_` is a [command part](#command-parts) instead.
 
 With both `@cts_line2_left` and `@cts_line2_right` set to `none`, each session takes one line. While either place has parts, the second line stays, even when its parts are empty.
 
@@ -161,7 +161,7 @@ set -g @my_badge '#{?@my_tag,#[fg=black bg=cyan] #{@my_tag} ,}'
 set -g @cts_line1_right '@my_badge tool age'
 ```
 
-In the value of a part, `#[...]` sets the style until the part ends, as in tmux's status line: `fg=` and `bg=` with the colors the `@cts_color_*` options take (`default` is the row's own), `bold`, `dim`, `italics`, `underscore`, `reverse`, `strikethrough`, `blink`, `hidden` and the same with `no` in front, `none`, and `default`. Words are separated by commas or spaces, and other words are ignored. `##` is a `#`. As in the status line, a `#[...]` that comes from a value the format inserts, such as a pane title or a pane option, sets the style too (`hidden`, or the same `fg` and `bg`, can hide text). A background you set stays on the cursor row and on the rows of your window. Control and invisible characters are dropped. `#()` runs nothing and gives an empty string, so a part cannot show the output of a command. A session outside tmux has no pane, so its `@` parts are empty.
+In the value of a part, `#[...]` sets the style until the part ends, as in tmux's status line: `fg=` and `bg=` with the colors the `@cts_color_*` options take (`default` is the row's own), `bold`, `dim`, `italics`, `underscore`, `reverse`, `strikethrough`, `blink`, `hidden` and the same with `no` in front, `none`, and `default`. Words are separated by commas or spaces, and other words are ignored. `##` is a `#`. As in the status line, a `#[...]` that comes from a value the format inserts, such as a pane title or a pane option, sets the style too (`hidden`, or the same `fg` and `bg`, can hide text). A background you set stays on the cursor row and on the rows of your window. Control and invisible characters are dropped. `#()` runs nothing and gives an empty string; to show the output of a command, use a [command part](#command-parts). A session outside tmux has no pane, so its `@` parts are empty.
 
 tmux looks up `@name` in the pane, then its window, its session and the global options, so a pane option with the same name as your part replaces the part's format in that pane: name parts differently from the pane options they read (`@my_badge` and `@my_tag` above). A part whose format expands itself with `#{E:…}`, directly or through other options, stops the tmux server, so take care with `E:` in a part.
 
@@ -189,6 +189,50 @@ set -g @cts_line1_right '@my_badge tool age'
 A value is unset rather than empty. The hook sets the options when a session starts and when its status or tool changes, so they stay right with the sidebar closed, and unsets them when the session ends, unless a newer session in the pane has set them since. With the sidebar open, it sets the values a hook could not write (an older version of the hooks, or tmux did not answer). It also unsets the values of a session that ended without its SessionEnd hook, such as one that crashed. A session outside tmux has no pane options.
 
 Options whose names start with `@cts_` belong to claude-tmux-sidebar: do not use the prefix for your own parts or options.
+
+### Command parts
+
+A part can also show what a command prints for each session. Write the command in an option named `@cts_cmd_<name>`, put that name in a place, and set how often it runs, in seconds, in `@cts_cmd_<name>_interval`. For example, to show the tag that `~/.tags.tsv` (a session ID, a tab and a tag on each line) gives a session as a badge, and nothing for the other sessions:
+
+```tmux
+set -g @cts_cmd_tag 'awk -F"\t" -v id="$CTS_SESSION_ID" "\$1==id{t=\$2} END{if(t!=\"\")print \"#[fg=black bg=cyan] \" t \" \"}" ~/.tags.tsv'
+set -g @cts_cmd_tag_interval 5
+set -g @cts_line1_right '@cts_cmd_tag tool age'
+```
+
+`<name>` is letters, digits, `_` and `-`, and does not end in `_interval`; `@cts_cmd_shell` is not a part (see below). A place with a bad name keeps its default.
+
+The command runs for each Claude session in the list (every session of this tmux server and those outside tmux, rows scrolled out of view included), without holding up the list, at most 4 at a time per list. It runs again no sooner than its interval (whole seconds; 10 when unset or not a whole number, never less than 1) after its last run ended, and when the session's status changes, at most once a second; a new tool alone does not run it again. While 4 commands run, the others wait. Only a list on screen runs commands: a popup, or a sidebar in the current window of an attached tmux session. The outputs are shared, so a command runs once per session however many sidebars and popups are open.
+
+The shell runs `printf '\036'; ` and then your command, unchanged, so the output starts with a marker, the character `\036` (record separator). The part shows the last line with text among the first 4 KiB after the last marker; a command that prints more is read to its end, but only that much is kept. What the shell's startup files print comes before the marker and is never shown. A command that prints nothing leaves its part empty. A shell that fails before it reaches the command prints no marker, and its part is empty too. If your command prints `\036` itself, only what follows the last one counts. As in your other parts, `#[...]` sets the style, so a command that prints text from elsewhere can restyle or hide the row's text; control characters are dropped. Errors (stderr) are not shown.
+
+A command that fails (exits with a status other than 0), or that still runs after 3 seconds, leaves its part empty; a command that passes 3 seconds is stopped. Each command runs in a process group of its own, and when the command ends or is stopped, everything left in that group, such as a process it started in the background with `&`, is stopped too. While a command runs again, its part keeps the previous output. A part is empty before its command's first run, and always empty while its option is unset or empty.
+
+The command gets its session in environment variables; nothing is written into the command string:
+
+| Variable | Value |
+|---|---|
+| `CTS_SESSION_ID` | Claude Code's session ID |
+| `CTS_STATUS` | `waiting`, `running`, `done` or `idle`, as in `@cts_status` |
+| `CTS_TOOL` | the tool, as in `@cts_tool`; empty when there is none |
+| `CTS_CWD` | the session's working directory |
+| `CTS_PANE` | the session's tmux pane, such as `%12`; empty for a session outside tmux |
+| `CTS_TRANSCRIPT` | the path of the session's transcript |
+
+A command runs in your home directory, so that a `git` in it does not pick up the settings of a repository you did not write it for; start it with `cd "$CTS_CWD" &&` to run in the session's directory. It runs without a terminal and without `TMUX_PANE`, which would name the sidebar's pane, not the session's. `TMUX` is kept, so `tmux display -p -t "$CTS_PANE" …` works.
+
+`@cts_cmd_shell` sets what runs the commands. Its words, split at spaces (not by a shell, and `~` is not expanded), go before the command, which is the last argument. Unset or empty, it is `/bin/sh -c`.
+
+| `@cts_cmd_shell` | With this value, the command |
+|---|---|
+| `bash -c` | is in bash syntax; no startup file is read |
+| `bash -ic` | can call the functions and aliases of `~/.bashrc`, which bash reads on every run: `set -g @cts_cmd_ci 'my_ci_func'` |
+| `zsh -c` | is in zsh syntax and can call the functions of `~/.zshenv`, which zsh reads even without `-i` |
+| `zsh -ic` | can also call the functions of `~/.zshrc`, which zsh reads on every run |
+
+The shell must understand the `printf '\036'; ` put before the command, as `sh`, `dash`, `bash` and `zsh` do. A shell started with `-i` reads its startup files on every run, and that time counts toward the 3 seconds. With a slow `~/.bashrc` or `~/.zshrc`, use a longer interval, or keep the functions the commands need in a file of their own and read only that: a command such as `bash -c '. ~/.bash_funcs; my_ci_func'` with the default shell, or the functions in `~/.zshenv` with `zsh -c`.
+
+The sidebar reads the commands, their intervals and `@cts_cmd_shell` when it opens, like `@cts_line*`.
 
 ## Status line and notifications
 
@@ -258,7 +302,7 @@ Restart running Claude Code sessions to pick up the hooks.
 
 ## Privacy
 
-Everything stays on your machine. Each Claude session's status is kept in `~/.cache/claude-tmux-sidebar/<session_id>.json`, readable only by you and removed when the session ends. It holds the session ID, working directory, tool name, tmux pane, Claude's process ID, the path of the session's transcript and the first 200 characters of your last prompt. It also holds the subagents still running, with their descriptions. The session ID, status and tool name are also set as options of the session's tmux pane, which anything that talks to your tmux server can read. The sidebar reads the git branch, context usage and, for the preview, Claude's last reply, its session recap and pending tool call from the end of that transcript, and does not store them; for the branch and change summary it runs `git rev-parse --abbrev-ref HEAD` and `git diff --shortstat HEAD` in the directory of the selected session or window, and `git rev-parse --show-toplevel` in the other sessions' directories to tell whether they share a repository.
+Everything stays on your machine. Each Claude session's status is kept in `~/.cache/claude-tmux-sidebar/<session_id>.json`, readable only by you and removed when the session ends. It holds the session ID, working directory, tool name, tmux pane, Claude's process ID, the path of the session's transcript and the first 200 characters of your last prompt. It also holds the subagents still running, with their descriptions. The session ID, status and tool name are also set as options of the session's tmux pane, which anything that talks to your tmux server can read. [Command parts](#command-parts) keep the last line each command printed for each session in `~/.cache/claude-tmux-sidebar/parts/`, readable only by you and removed with the session. The sidebar reads the git branch, context usage and, for the preview, Claude's last reply, its session recap and pending tool call from the end of that transcript, and does not store them; for the branch and change summary it runs `git rev-parse --abbrev-ref HEAD` and `git diff --shortstat HEAD` in the directory of the selected session or window, and `git rev-parse --show-toplevel` in the other sessions' directories to tell whether they share a repository.
 
 For debugging, start Claude with `CTS_DEBUG=1` to append raw hook payloads to `~/.cache/claude-tmux-sidebar/debug.log`. **The log contains your prompts and tool inputs** — delete it when done and check it before sharing.
 

@@ -1,6 +1,6 @@
 //! What the sidebar knows about tmux and Claude at one moment.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use super::headings;
@@ -12,13 +12,17 @@ use crate::listing;
 use crate::session::context_window::{self, ContextWindows};
 use crate::session::live::{self, Claude};
 use crate::session::pane_options;
+use crate::session::store::outputs;
 use crate::session::transcript::cache::Transcripts;
 use crate::tmux::{
     self,
     pane::{self, Pane, PaneId, WindowId},
 };
 
+pub type Outputs = BTreeMap<(String, String), String>;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // separate facts about the list's pane, not a state machine
 pub struct Snapshot {
     pub rows: Vec<Row>,
     /// The window the sidebar belongs to (or the popup was opened from).
@@ -29,12 +33,15 @@ pub struct Snapshot {
     pub sidebar_active: bool,
     /// The list is in front of the user: a popup, or a sidebar with the focus in a window a client shows.
     pub focused: bool,
+    /// A client shows the list: a popup, or a sidebar in the current window of an attached session.
+    pub shown: bool,
     /// This sidebar should go: its window has no real pane left, or an older sidebar (concurrent hooks can add two).
     pub redundant: bool,
     /// Each tmux session's current window.
     pub session_windows: HashMap<String, WindowId>,
     /// The sizes set in `@cts_context_windows`.
     pub context_windows: ContextWindows,
+    pub outputs: Outputs,
 }
 
 /// Whose list a snapshot is for, and what it lists.
@@ -66,6 +73,7 @@ pub fn load(ctx: &Context, scope: &Scope, transcripts: Transcripts) -> (Snapshot
         .unwrap_or_default();
     let snapshot = Snapshot {
         context_windows,
+        outputs: read_outputs(&ctx.state_dir, scope.parts.command_names(), &claudes),
         ..from_parts(
             headings::with_headings(&rows::with_windows(&groups, &windows), scope.label),
             &panes,
@@ -83,6 +91,17 @@ fn reconcile(scope: &Scope, panes: &[Pane], claudes: &[Claude]) {
     if let Some(args) = args {
         tmux::run(&args.iter().map(String::as_str).collect::<Vec<_>>());
     }
+}
+
+fn read_outputs(state_dir: &Path, names: &[String], claudes: &[Claude]) -> Outputs {
+    claudes
+        .iter()
+        .flat_map(|c| names.iter().map(move |name| (&c.record.session_id, name)))
+        .filter_map(|(id, name)| {
+            let output = outputs::read(state_dir, id, name)?;
+            Some(((id.clone(), name.clone()), output.text))
+        })
+        .collect()
 }
 
 /// `claudes` with what their transcripts say, reading only the transcripts that changed.
@@ -107,6 +126,7 @@ fn with_transcripts(claudes: Vec<Claude>, transcripts: Transcripts) -> (Vec<Clau
 pub fn from_parts(rows: Vec<Row>, panes: &[Pane], me: Option<PaneId>, popup: bool) -> Snapshot {
     let mine = me.and_then(|id| panes.iter().find(|p| p.id == id));
     let window = mine.map(|p| p.window_id);
+    let shown = popup || mine.is_some_and(|p| p.window_active && p.attached);
     Snapshot {
         rows,
         window,
@@ -116,6 +136,7 @@ pub fn from_parts(rows: Vec<Row>, panes: &[Pane], me: Option<PaneId>, popup: boo
             .map(Box::new),
         sidebar_active: !popup && mine.is_some_and(|p| p.active),
         focused: popup || mine.is_some_and(|p| p.active && p.window_active && p.attached),
+        shown,
         redundant: !popup && mine.is_some_and(|p| redundant(panes, p)),
         session_windows: panes
             .iter()
@@ -123,6 +144,7 @@ pub fn from_parts(rows: Vec<Row>, panes: &[Pane], me: Option<PaneId>, popup: boo
             .map(|p| (p.session.clone(), p.window_id))
             .collect(),
         context_windows: ContextWindows::default(),
+        outputs: Outputs::default(),
     }
 }
 
@@ -136,61 +158,4 @@ fn redundant(panes: &[Pane], me: &Pane) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::tmux::pane::fixture::pane;
-
-    fn sidebar(id: u32) -> Pane {
-        Pane {
-            sidebar: true,
-            ..pane(id, 0)
-        }
-    }
-
-    #[test]
-    fn a_lone_or_newer_sidebar_is_redundant() {
-        let me = sidebar(5);
-        assert!(from_parts(vec![], std::slice::from_ref(&me), Some(me.id), false).redundant);
-        assert!(
-            from_parts(
-                vec![],
-                &[sidebar(4), me.clone(), pane(1, 0)],
-                Some(me.id),
-                false
-            )
-            .redundant
-        );
-        assert!(!from_parts(vec![], &[me.clone(), pane(1, 0)], Some(me.id), false).redundant);
-    }
-
-    #[test]
-    fn a_sidebar_is_focused_only_with_the_focus_on_a_shown_window() {
-        let focused =
-            |me: Pane| from_parts(vec![], &[me.clone(), pane(1, 0)], Some(me.id), false).focused;
-        let active = Pane {
-            active: true,
-            ..sidebar(5)
-        };
-        assert!(focused(active.clone()));
-        assert!(!focused(sidebar(5)));
-        assert!(!focused(Pane {
-            window_active: false,
-            ..active.clone()
-        }));
-        assert!(!focused(Pane {
-            attached: false,
-            ..active
-        }));
-    }
-
-    #[test]
-    fn popups_never_count_as_active_or_redundant() {
-        let origin = Pane {
-            active: true,
-            ..pane(1, 0)
-        };
-        let snapshot = from_parts(vec![], std::slice::from_ref(&origin), Some(origin.id), true);
-        assert!(!snapshot.sidebar_active && !snapshot.redundant && snapshot.focused);
-        assert_eq!(snapshot.focus.map(|p| p.id), Some(origin.id));
-    }
-}
+mod tests;
