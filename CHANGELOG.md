@@ -4,9 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-09
+
 ### Added
 
-- Each Claude pane in tmux has the pane options `@cts_status` (`waiting`, `running`, `done` or `idle`), `@cts_tool` (the tool while running or waiting, unset otherwise) and `@cts_session_id`, so any tmux format can read them: a part of your own such as `#{?#{==:#{@cts_status},waiting},#[fg=black bg=yellow] wait ,}`, or `window-status-format`. The hook sets them when the status or tool changes and unsets them when the session ends, unless a newer session in the pane has set them since; an open sidebar sets values a hook could not write and unsets those of a session that ended without its `SessionEnd` hook. Options starting with `@cts_` are reserved for claude-tmux-sidebar (#141).
+- Each Claude pane in tmux has the pane options `@cts_status` (`waiting`, `running`, `done` or `idle`), `@cts_tool` (the tool while running or waiting, unset otherwise) and `@cts_session_id`, so any tmux format can read them: a part of your own such as `#{?#{==:#{@cts_status},waiting},#[fg=black bg=yellow] wait ,}`, or `window-status-format`. The hook sets them when a session starts and when its status or tool changes, and unsets them when the session ends, unless a newer session in the pane has set them since; an open sidebar sets values a hook could not write and unsets those of a session that ended without its `SessionEnd` hook. Options starting with `@cts_` are reserved for claude-tmux-sidebar (#141).
 - The row part `title` shows the pane title alone, without Claude Code's leading mark, while `detail` still shows what a waiting session asks for or the last prompt (#141).
 - Command parts: a word `@cts_cmd_<name>` in a place shows the last non-blank line printed by the command in that option, for each session, with `#[...]` styles, so a part can show the result of a script without the script writing pane options. The command gets the session in `CTS_SESSION_ID`, `CTS_STATUS`, `CTS_TOOL`, `CTS_CWD`, `CTS_PANE` and `CTS_TRANSCRIPT`, runs in your home directory without a terminal, and runs again no sooner than `@cts_cmd_<name>_interval` whole seconds after its last run ended (10 by default, at least 1) and when the session's status changes. Only a sidebar or popup on screen runs commands, at most 4 at a time; they share the outputs, so a command runs once per session however many lists are open. A command that fails or still runs after 3 seconds leaves its part empty, and what is left in its process group is stopped when it ends or is stopped. `@cts_cmd_shell` sets the shell (`/bin/sh -c` by default); `bash -ic` calls the functions of `~/.bashrc`. A marker is printed right before the command (`printf '\036'; `), and only what follows the last marker is shown, so output from the shell's startup files is never shown. Each command's last line is kept in `~/.cache/claude-tmux-sidebar/parts/` and removed with the session. The sidebar reads these options when it opens (#142).
 
@@ -225,7 +227,8 @@ All notable changes to this project are documented here. The format follows [Kee
 - `install.sh` for manual setups, with `--hooks-only` and `--uninstall`.
 - Options: `@cts_width`, `@cts_toggle_key` (several keys allowed), `@cts_popup_key`, `@cts_next_key`, `@cts_prev_key`, `@cts_default`, `@cts_lang` (`en` / `ja`), `@cts_hook_index`.
 
-[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/torikatsupg/claude-tmux-sidebar/compare/v0.12.1...v0.13.0
