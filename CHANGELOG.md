@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Each Claude pane in tmux has the pane options `@cts_status` (`waiting`, `running`, `done` or `idle`), `@cts_tool` (the tool while running or waiting, unset otherwise) and `@cts_session_id`, so any tmux format can read them: a part of your own such as `#{?#{==:#{@cts_status},waiting},#[fg=black bg=yellow] wait ,}`, or `window-status-format`. The hook sets them when the status or tool changes and unsets them when the session ends, unless a newer session in the pane has set them since; an open sidebar sets values a hook could not write and unsets those of a session that ended without its `SessionEnd` hook. Options starting with `@cts_` are reserved for claude-tmux-sidebar (#141).
+- The row part `title` shows the pane title alone, without Claude Code's leading mark, while `detail` still shows what a waiting session asks for or the last prompt (#141).
+
+### Changed
+
+- With `@cts_notify off` (the default), a hook in tmux now calls tmux to set the pane options above: once, when a session starts or its status or tool changes, giving up after 0.3 seconds. It still asks tmux nothing about notifications (#141).
+
 ## [0.15.0] - 2026-12-08
 
 ### Added

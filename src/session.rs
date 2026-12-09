@@ -3,6 +3,7 @@
 pub mod context_window;
 pub mod live;
 pub mod lock;
+pub mod pane_options;
 pub mod statusline;
 pub mod store;
 pub mod transcript;
@@ -26,6 +27,16 @@ impl Status {
     /// Statuses that `next` / `prev` visit: the ones asking for the user.
     pub fn needs_attention(self) -> bool {
         matches!(self, Self::Waiting | Self::Done)
+    }
+
+    /// The name the state files and `@cts_status` use; renaming it changes both.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::Running => "running",
+            Self::Done => "done",
+            Self::Idle => "idle",
+        }
     }
 }
 
@@ -105,6 +116,15 @@ impl Record {
     pub fn pane_id(&self) -> Option<PaneId> {
         PaneId::parse(&self.pane)
     }
+
+    /// The tool in use, only while running or waiting; empty otherwise.
+    pub fn tool(&self) -> &str {
+        if matches!(self.state, Status::Running | Status::Waiting) {
+            &self.detail
+        } else {
+            ""
+        }
+    }
 }
 
 /// Session ids become file names, so only plain ids are accepted.
@@ -140,6 +160,14 @@ mod tests {
         };
         let json = serde_json::to_string(&record).unwrap_or_default();
         assert!(!json.contains("branch") && !json.contains("context"));
+    }
+
+    #[test]
+    fn status_names_are_the_state_file_names() {
+        for status in [Status::Waiting, Status::Running, Status::Done, Status::Idle] {
+            let json = serde_json::to_string(&status).unwrap_or_default();
+            assert_eq!(json, format!("\"{}\"", status.name()));
+        }
     }
 
     #[test]

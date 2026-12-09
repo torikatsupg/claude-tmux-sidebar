@@ -19,6 +19,8 @@ pub enum Builtin {
     Age,
     Corner,
     Detail,
+    /// The pane title alone, without its state mark.
+    Title,
     Context,
 }
 
@@ -142,6 +144,7 @@ fn part(word: &str) -> Option<Part> {
         "age" => Builtin::Age,
         "corner" => Builtin::Corner,
         "detail" => Builtin::Detail,
+        "title" => Builtin::Title,
         "context" => Builtin::Context,
         _ => return custom(word),
     };

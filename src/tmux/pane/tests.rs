@@ -15,9 +15,19 @@ fn ids_round_trip() {
 }
 
 #[test]
+fn a_sidebar_of_this_version_is_marked_by_its_reconciler_option() {
+    let panes = parse_with(
+        "%1\tw\t0\t0\t@1\t1\t0\t0\t1\t1\t0\tzsh\t/\t\t0\t\t\t\ta\n%2\tw\t0\t1\t@1\t2\t0\t0\t1\t1\t0\tzsh\t/\t\t0\t\t\t\ta",
+        0,
+    );
+    let flags: Vec<(bool, bool)> = panes.iter().map(|p| (p.sidebar, p.reconciler)).collect();
+    assert_eq!(flags, [(true, false), (true, true)]);
+}
+
+#[test]
 fn parses_list_panes_output() {
     let panes = parse_with(
-        "%1\twork\t2\t0\t@4\t\t1\t0\t1\t3\t1\tnvim\t/src\t✳ Fix tests\t1\tvim\n%2\twork\t2\t1\t@4\t1\t0\t1\t1\t3\t0\tzsh\t/\t\t0\ta\tb\nbroken",
+        "%1\twork\t2\t0\t@4\t\t1\t0\t1\t3\t1\tnvim\t/src\t✳ Fix tests\t1\tci\twaiting\tBash\tvim\n%2\twork\t2\t1\t@4\t1\t0\t1\t1\t3\t0\tzsh\t/\t\t0\t\t\t\ta\tb\nbroken",
         0,
     );
     assert_eq!(panes.len(), 2);
@@ -29,12 +39,19 @@ fn parses_list_panes_output() {
         && p.attached
         && p.command == "nvim"
         && p.path == "/src"
-        && p.title == "✳ Fix tests"));
+        && p.title == "✳ Fix tests"
+        && p.published
+            == Published {
+                session_id: "ci".to_owned(),
+                status: "waiting".to_owned(),
+                tool: "Bash".to_owned(),
+            }));
     assert!(panes.get(1).is_some_and(|p| p.sidebar
         && p.last
         && p.window_named
         && !p.attached
         && p.title.is_empty()
+        && p.published == Published::default()
         && p.window_name == "a\tb"));
 }
 

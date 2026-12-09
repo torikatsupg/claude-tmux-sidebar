@@ -13,8 +13,8 @@ fn issue_130_each_custom_part_gets_a_field_read_for_each_pane() {
     );
     assert!(format.starts_with(FORMAT.trim_end_matches("#{window_name}")));
     let panes = parse_with(
-        "%1\twork\t2\t0\t@4\t\t1\t0\t1\t3\t1\tnvim\t/src\t\t1\t#[fg=red]api\t\tvim\n\
-         %2\twork\t2\t1\t@4\t\t0\t0\t1\t3\t1\tzsh\t/\t\t0\t\tx y\ta\tb",
+        "%1\twork\t2\t0\t@4\t\t1\t0\t1\t3\t1\tnvim\t/src\t\t1\t\t\t\t#[fg=red]api\t\tvim\n\
+         %2\twork\t2\t1\t@4\t\t0\t0\t1\t3\t1\tzsh\t/\t\t0\t\t\t\t\tx y\ta\tb",
         2,
     );
     let parts: Vec<_> = panes.iter().map(|p| p.parts.clone()).collect();

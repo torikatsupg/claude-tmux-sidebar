@@ -1,17 +1,15 @@
 //! Reading a directory's branch and change summary with `git`, off the drawing loop.
 
-use std::io::Read;
-use std::process::{Child, Command, Stdio};
 use std::sync::mpsc::{self, Sender};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
+use crate::process::run_with_timeout;
 use crate::sidebar::preview::{self, GitAsk, GitRead};
 use crate::sidebar::update::Msg;
 
 /// A `git` that takes longer is stopped; the preview then shows no branch or changes.
 const TIMEOUT: Duration = Duration::from_secs(3);
-const POLL: Duration = Duration::from_millis(10);
 
 /// Starts the one thread that runs git, and returns where to send it requests. It reads only the newest
 /// request waiting, so holding a movement key does not pile up git processes.
@@ -33,7 +31,7 @@ fn newest(first: GitAsk, rest: Vec<GitAsk>) -> GitAsk {
 }
 
 fn read(ask: &GitAsk) -> Msg {
-    let git = |dir: &str, command: &[&str]| run("git", &args(dir, command), TIMEOUT);
+    let git = |dir: &str, command: &[&str]| run_with_timeout("git", &args(dir, command), TIMEOUT);
     let dir = ask.dir.as_str();
     let tops = [dir]
         .into_iter()
@@ -74,41 +72,6 @@ fn args(dir: &str, command: &[&str]) -> Vec<String> {
         .chain(extra)
         .map(|&a| a.to_owned())
         .collect()
-}
-
-/// The trimmed stdout of `program ARGS`; `None` when it fails or outlasts `timeout`.
-fn run(program: &str, args: &[String], timeout: Duration) -> Option<String> {
-    let mut child = Command::new(program)
-        .args(args)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok()?;
-    let deadline = Instant::now() + timeout;
-    let status = std::iter::repeat(())
-        .take_while(|()| Instant::now() < deadline)
-        .find_map(|()| finished(&mut child));
-    let Some(status) = status else {
-        let _ = child.kill();
-        let _ = child.wait();
-        return None;
-    };
-    let mut out = String::new();
-    child.stdout.take()?.read_to_string(&mut out).ok()?;
-    status.then(|| out.trim().to_owned())
-}
-
-/// Whether the child succeeded, once it has exited.
-fn finished(child: &mut Child) -> Option<bool> {
-    match child.try_wait() {
-        Ok(Some(status)) => Some(status.success()),
-        Ok(None) => {
-            thread::sleep(POLL);
-            None
-        }
-        Err(_) => Some(false),
-    }
 }
 
 /// What git answered about `dir`; nothing outside a repository.

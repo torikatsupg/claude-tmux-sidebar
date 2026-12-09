@@ -1,13 +1,18 @@
-//! Questions about other processes: whether one is alive, and which Claude process started this hook.
+//! Other processes: whether one is alive, which Claude process started this hook, and running a command
+//! with a deadline.
 
+use std::io::Read;
 use std::iter;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use rustix::io::Errno;
 use rustix::process::{Pid, test_kill_process};
 
 /// How far up the process tree to look for Claude (hook runner, shells, then Claude itself).
 const MAX_ANCESTORS: usize = 6;
+const POLL: Duration = Duration::from_millis(10);
 
 /// Whether a process exists. A process owned by someone else counts as alive.
 pub fn alive(pid: u32) -> bool {
@@ -51,6 +56,41 @@ fn ps(pid: u32, field: &str) -> String {
         .unwrap_or_default()
 }
 
+/// The trimmed stdout of `program ARGS`; `None` when it fails or outlasts `timeout`, which kills it.
+pub fn run_with_timeout(program: &str, args: &[String], timeout: Duration) -> Option<String> {
+    let mut child = Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + timeout;
+    let status = iter::repeat(())
+        .take_while(|()| Instant::now() < deadline)
+        .find_map(|()| finished(&mut child));
+    let Some(status) = status else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    };
+    let mut out = String::new();
+    child.stdout.take()?.read_to_string(&mut out).ok()?;
+    status.then(|| out.trim().to_owned())
+}
+
+/// Whether the child succeeded, once it has exited.
+fn finished(child: &mut Child) -> Option<bool> {
+    match child.try_wait() {
+        Ok(Some(status)) => Some(status.success()),
+        Ok(None) => {
+            thread::sleep(POLL);
+            None
+        }
+        Err(_) => Some(false),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -58,6 +98,20 @@ mod tests {
     #[test]
     fn this_process_is_alive() {
         assert!(alive(std::process::id()));
+    }
+
+    #[test]
+    fn a_slow_command_is_given_up() {
+        let started = Instant::now();
+        assert_eq!(
+            run_with_timeout("sleep", &["5".to_owned()], Duration::from_millis(100)),
+            None
+        );
+        assert!(started.elapsed() < Duration::from_secs(2));
+        assert_eq!(
+            run_with_timeout("echo", &["hi".to_owned()], Duration::from_secs(2)).as_deref(),
+            Some("hi")
+        );
     }
 
     #[test]

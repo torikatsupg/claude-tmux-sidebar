@@ -1,4 +1,5 @@
 use super::*;
+use crate::sidebar::parts::Parts;
 
 fn titled(title: &str, state: Status, pane_present: bool) -> Claude {
     Claude {
@@ -91,6 +92,30 @@ fn an_empty_or_mark_only_title_falls_back_to_the_prompt() {
             "{title:?}"
         );
     }
+}
+
+#[test]
+fn the_title_part_shows_only_the_pane_title_without_its_mark() {
+    let second_line = |claude| {
+        let parts = Parts::from_options(|name| {
+            (name == "@cts_line2_left").then(|| "corner title".to_owned())
+        });
+        let model = Model {
+            parts,
+            ..model_of(claude, false)
+        };
+        screen(&model, &EN)
+            .get(4)
+            .map(|line| line.trim_end().to_owned())
+            .unwrap_or_default()
+    };
+    let titled_with = |title, state| second_line(titled(title, state, true));
+    assert_eq!(
+        titled_with("✳ Fix the login test", Status::Waiting),
+        "└ Fix the login test"
+    );
+    assert_eq!(titled_with("✳ Claude Code", Status::Done), "└");
+    assert_eq!(second_line(titled("", Status::Done, false)), "└");
 }
 
 #[test]
