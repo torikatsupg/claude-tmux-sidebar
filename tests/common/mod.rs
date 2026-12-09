@@ -48,9 +48,24 @@ fn install_fake_tmux(dir: &Path) -> io::Result<()> {
         ),
     )?;
     fs::set_permissions(&fake, fs::Permissions::from_mode(0o755))?;
-    let warmed = Command::new(&fake).arg("warm").output()?;
+    let warmed = warm(&fake)?;
     assert!(warmed.status.success());
     Ok(())
+}
+
+/// Runs the fake once, again while Linux refuses it as busy: a process another test forked while the
+/// script was being written keeps it open for writing until that process execs.
+fn warm(fake: &Path) -> io::Result<std::process::Output> {
+    let mut tries = 0;
+    loop {
+        match Command::new(fake).arg("warm").output() {
+            Err(e) if e.kind() == io::ErrorKind::ExecutableFileBusy && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
 }
 
 /// The lines the fake `tmux` logged, none when it never ran.
