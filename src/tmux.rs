@@ -61,6 +61,12 @@ pub fn global_option(name: &str) -> Option<String> {
     non_empty(&output(&["show", "-gqv", name]))
 }
 
+/// Whether tmux prints a `$` before a letter, `_` or `{` as `\$` (3.4 does, in what `show` and `display`
+/// print), which changes a value that a shell reads.
+pub fn escapes_dollars() -> bool {
+    output(&["display", "-p", "$a"]).trim() == "\\$a"
+}
+
 /// A global window option, `None` when unset or empty.
 pub fn global_window_option(name: &str) -> Option<String> {
     non_empty(&output(&["show", "-gwqv", name]))

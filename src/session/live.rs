@@ -107,6 +107,7 @@ pub fn load(dir: &Path, socket: &str, panes: &[Pane]) -> Vec<Claude> {
         panes: &panes,
     };
     store::sweep_windows(dir);
+    store::outputs::sweep(dir);
     let kept = store::read_all(dir)
         .into_iter()
         .filter_map(|(path, record)| keep_or_remove(&path, record, &server))

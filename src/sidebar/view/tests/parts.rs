@@ -153,6 +153,7 @@ fn issue_130_a_branch_without_four_cells_is_dropped_whole() {
     assert_eq!(row(16).as_deref(), Some("✓ api xy     2s "));
 }
 
+mod command;
 mod moved;
 mod narrow;
 mod one_line;

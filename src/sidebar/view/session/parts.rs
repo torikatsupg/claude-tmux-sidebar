@@ -32,6 +32,7 @@ pub fn pieces(model: &Model, paint: Paint, claude: &Claude, parts: &[Part]) -> V
         .map(|part| match part {
             Part::Builtin(builtin) => piece(model, paint, claude, *builtin),
             Part::Custom(name) => custom(model, claude, name),
+            Part::Command(name) => command(model, claude, name),
         })
         .collect()
 }
@@ -74,6 +75,13 @@ fn custom(model: &Model, claude: &Claude, name: &str) -> Piece {
         .parts
         .position(name)
         .and_then(|i| claude.pane.as_ref()?.parts.get(i));
+    Piece::new(value.map(|v| styled::spans(v)).unwrap_or_default())
+}
+
+/// What the command `name` last printed for the session; nothing before its first run.
+fn command(model: &Model, claude: &Claude, name: &str) -> Piece {
+    let key = (claude.record.session_id.clone(), name.to_owned());
+    let value = model.snapshot.outputs.get(&key);
     Piece::new(value.map(|v| styled::spans(v)).unwrap_or_default())
 }
 

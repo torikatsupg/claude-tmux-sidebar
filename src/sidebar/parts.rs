@@ -8,6 +8,12 @@ const LINE2_LEFT: &str = "@cts_line2_left";
 const LINE2_RIGHT: &str = "@cts_line2_right";
 /// The one word that leaves a place empty; tmux cannot tell an empty option from an unset one.
 const NONE: &str = "none";
+/// A word with this prefix is a command part: the option holds a command, not a tmux format.
+pub const COMMAND_PREFIX: &str = "@cts_cmd_";
+/// `@cts_cmd_<name>_interval` holds the interval of `@cts_cmd_<name>`, so no command has such a name.
+pub const INTERVAL_SUFFIX: &str = "_interval";
+/// `@cts_cmd_shell` holds the shell the commands run in, so no command has that name.
+const SHELL: &str = "shell";
 
 /// A part the sidebar draws itself.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -29,6 +35,8 @@ pub enum Part {
     Builtin(Builtin),
     /// A tmux option, `@` included, whose value is a tmux format expanded for each pane.
     Custom(String),
+    /// A `@cts_cmd_<name>` option, `@` included, whose value is a command run for each session.
+    Command(String),
 }
 
 const DEFAULT_LINE1_LEFT: [Part; 3] = [
@@ -52,6 +60,8 @@ pub struct Parts {
     pub line2_right: Vec<Part>,
     /// The `@` options in use, each once, in the order they first appear.
     names: Vec<String>,
+    /// The `@cts_cmd_` options in use, each once, in the order they first appear.
+    commands: Vec<String>,
 }
 
 impl Default for Parts {
@@ -62,6 +72,7 @@ impl Default for Parts {
             line2_left: DEFAULT_LINE2_LEFT.to_vec(),
             line2_right: DEFAULT_LINE2_RIGHT.to_vec(),
             names: Vec::new(),
+            commands: Vec::new(),
         }
     }
 }
@@ -81,10 +92,17 @@ impl Parts {
             line1_right: place(LINE1_RIGHT, &DEFAULT_LINE1_RIGHT),
             line2_left: place(LINE2_LEFT, &DEFAULT_LINE2_LEFT),
             line2_right: place(LINE2_RIGHT, &DEFAULT_LINE2_RIGHT),
-            names: Vec::new(),
+            ..Self::default()
         };
         Self {
-            names: parts.names_in_use(),
+            names: parts.in_use(|part| match part {
+                Part::Custom(name) => Some(name),
+                _ => None,
+            }),
+            commands: parts.in_use(|part| match part {
+                Part::Command(name) => Some(name),
+                _ => None,
+            }),
             ..parts
         }
     }
@@ -104,7 +122,12 @@ impl Parts {
         self.names.iter().position(|n| n == name)
     }
 
-    fn names_in_use(&self) -> Vec<String> {
+    pub fn command_names(&self) -> &[String] {
+        &self.commands
+    }
+
+    /// The names `name_of` picks from the places, each once, in the order they first appear.
+    fn in_use(&self, name_of: fn(&Part) -> Option<&String>) -> Vec<String> {
         let places = [
             &self.line1_left,
             &self.line1_right,
@@ -115,10 +138,7 @@ impl Parts {
         places
             .into_iter()
             .flatten()
-            .filter_map(|part| match part {
-                Part::Custom(name) => Some(name),
-                Part::Builtin(_) => None,
-            })
+            .filter_map(name_of)
             .filter(|name| seen.insert(name.as_str()))
             .cloned()
             .collect()
@@ -146,6 +166,8 @@ fn part(word: &str) -> Option<Part> {
         "detail" => Builtin::Detail,
         "title" => Builtin::Title,
         "context" => Builtin::Context,
+        // Before `custom`: as a format, the option would show the command's text itself.
+        _ if word.starts_with(COMMAND_PREFIX) => return command(word),
         _ => return custom(word),
     };
     Some(Part::Builtin(builtin))
@@ -153,10 +175,19 @@ fn part(word: &str) -> Option<Part> {
 
 /// `@` and letters, digits, `_` or `-` only, so the name cannot carry anything into a tmux format.
 fn custom(word: &str) -> Option<Part> {
-    let name = word.strip_prefix('@')?;
-    let valid = !name.is_empty()
+    plain(word.strip_prefix('@')?).then(|| Part::Custom(word.to_owned()))
+}
+
+/// `@cts_cmd_<name>` with a plain `<name>` that is not an interval's or the shell's option.
+fn command(word: &str) -> Option<Part> {
+    let name = word.strip_prefix(COMMAND_PREFIX)?;
+    let valid = plain(name) && !name.ends_with(INTERVAL_SUFFIX) && name != SHELL;
+    valid.then(|| Part::Command(word.to_owned()))
+}
+
+fn plain(name: &str) -> bool {
+    !name.is_empty()
         && name
             .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
-    valid.then(|| Part::Custom(word.to_owned()))
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }

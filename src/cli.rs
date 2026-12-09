@@ -19,6 +19,7 @@ internal:
   popup-ui [pane]            the list inside the popup
   hook                       Claude Code hook (payload on stdin)
   statusline                 records the context window size (status line input on stdin)
+  detach program [arg...]    runs a command part's command in a session of its own, without a terminal
 
   --version";
 
@@ -54,6 +55,10 @@ pub enum Command {
     },
     Hook,
     Statusline,
+    /// The program and its arguments, given as they are (an empty one included).
+    Detach {
+        argv: Vec<String>,
+    },
     Version,
 }
 
@@ -83,6 +88,9 @@ pub fn parse(args: &[String]) -> Option<Command> {
         },
         "hook" => Command::Hook,
         "statusline" => Command::Statusline,
+        "detach" if args.len() > 1 => Command::Detach {
+            argv: args.iter().skip(1).cloned().collect(),
+        },
         "--version" | "-V" => Command::Version,
         _ => return None,
     })
@@ -131,5 +139,16 @@ mod tests {
     fn rejects_unknown_commands() {
         assert_eq!(parsed(&["bogus"]), None);
         assert_eq!(parsed(&[]), None);
+        assert_eq!(parsed(&["detach"]), None);
+    }
+
+    #[test]
+    fn detach_keeps_every_argument_as_given() {
+        assert_eq!(
+            parsed(&["detach", "/bin/sh", "-c", ""]),
+            Some(Command::Detach {
+                argv: vec!["/bin/sh".to_owned(), "-c".to_owned(), String::new()]
+            })
+        );
     }
 }
