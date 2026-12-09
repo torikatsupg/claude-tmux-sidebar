@@ -18,7 +18,7 @@ opt() {
   echo "${v:-$2}"
 }
 
-# The hooks read @cts_notify from the state directory, so that they never wait on tmux.
+# The hooks read @cts_notify from the state directory, so that they do not ask tmux for it.
 state_dir=${CTS_STATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/claude-tmux-sidebar}
 (umask 077 && mkdir -p "$state_dir" && opt @cts_notify off >"$state_dir/notify") 2>/dev/null
 
